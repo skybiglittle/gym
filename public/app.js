@@ -377,7 +377,15 @@ const lastBlock = (history) =>
 // Dibuja las filas de series dentro de "root". Las modificaciones se guardan en "rows".
 function mountSetEditor(root, rows) {
   const draw = () => {
-    root.innerHTML = `<div class="set-grid">
+  root.innerHTML = `
+    <div class="rep-presets">
+      <span>Repeticiones para todas:</span>
+      ${[6, 8, 10, 12, 15].map(n => `
+        <button class="chip-s" data-reps="${n}" type="button"
+          aria-pressed="${rows.every(r => Number(r.reps) === n)}">${n}</button>
+      `).join('')}
+    </div>
+    <div class="set-grid">
       <span class="h">Serie</span><span class="h">Reps</span><span class="h">Kg</span><span class="h">Hecha</span><span></span>
       ${rows
         .map(
@@ -399,6 +407,12 @@ function mountSetEditor(root, rows) {
     if (i !== undefined) rows[i][e.target.dataset.k] = e.target.value;
   });
   root.addEventListener('click', (e) => {
+    const preset = e.target.closest('[data-reps]');
+if (preset) {
+  rows.forEach(r => r.reps = preset.dataset.reps);
+  draw();
+  return;
+}
     const del = e.target.closest('[data-del]');
     const chk = e.target.closest('[data-check]');
     if (del) {
