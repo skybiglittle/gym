@@ -967,7 +967,72 @@ function viewSuggested() {
     })
   );
 }
+// ---------- Vista: Mis récords ----------
+async function viewRecords() {
+  $('#view').innerHTML = `
+    <div class="view-head"><h2>Mis récords 🏆</h2></div>
+    <p class="muted">Cargando tus mejores marcas…</p>`;
 
+  let records;
+
+  try {
+    records = await api('/records');
+  } catch (err) {
+    $('#view').innerHTML = `<p class="error">${esc(err.message)}</p>`;
+    return;
+  }
+
+  if (!records.length) {
+    $('#view').innerHTML = `
+      <div class="view-head"><h2>Mis récords 🏆</h2></div>
+      <div class="empty">
+        Todavía no tienes récords registrados.<br>
+        ¡Empieza a entrenar y aquí aparecerán tus mejores marcas!
+      </div>`;
+    return;
+  }
+
+  $('#view').innerHTML = `
+    <div class="view-head">
+      <h2>Mis récords 🏆</h2>
+      <span class="muted">${records.length} ejercicios</span>
+    </div>
+
+    ${records.map(r => `
+      <section class="card">
+        <div class="row">
+          ${plate(r.muscle_group)}
+          <div class="name">${esc(r.name)}</div>
+        </div>
+
+        <div class="day">🏋️ Peso máximo</div>
+        <div class="sets-text">
+          ${fmtKg(r.maxWeight)} kg
+          ${r.maxWeightDate ? ` · ${fmtShort(r.maxWeightDate)}` : ''}
+        </div>
+
+        <div class="day">🔁 Máximas repeticiones por peso</div>
+        <ul class="list">
+          ${r.repsByWeight.map(p => `
+            <li>
+              <div class="row">
+                <strong>${fmtKg(p.weight)} kg</strong>
+                <span>${p.reps} repeticiones</span>
+                <span class="muted">${fmtShort(p.date)}</span>
+              </div>
+            </li>
+          `).join('')}
+        </ul>
+
+        <div class="day">📈 Mayor volumen en una sesión</div>
+        <div class="sets-text">
+          ${fmtKg(r.maxVolume)} kg·reps
+          ${r.maxVolumeDate ? ` · ${fmtShort(r.maxVolumeDate)}` : ''}
+        </div>
+      </section>
+    `).join('')}
+  `;
+}
 // ---------- Vista: Historial ----------
 async function viewHistory() {
   $('#view').innerHTML = '<div class="view-head"><h2>Historial</h2></div><p class="muted">Cargando…</p>';
