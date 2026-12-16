@@ -883,11 +883,32 @@ async function viewSession() {
     const btn = e.currentTarget;
     btn.disabled = true;
     try {
-      await api('/logs', { method: 'POST', body: { exercise_id: ex.exercise_id, routine_id: r.id, sets: s.rows[i] } });
-      s.saved[i] = cleanSets(s.rows[i]);
-      delete s.skipped[i];
-      toast('Ejercicio guardado');
-      next();
+     
+const result = await api('/logs', {
+  method: 'POST',
+  body: {
+    exercise_id: ex.exercise_id,
+    routine_id: r.id,
+    sets: s.rows[i]
+  }
+});
+
+s.saved[i] = cleanSets(s.rows[i]);
+delete s.skipped[i];
+
+const records = [];
+if (result.records?.weight) records.push('🏋️ Peso');
+if (result.records?.reps) records.push('🔁 Repeticiones');
+if (result.records?.volume) records.push('📈 Volumen');
+
+if (records.length) {
+  toast(`🏆 ¡NUEVO RÉCORD! ${records.join(' · ')}`);
+} else {
+  toast('Ejercicio guardado');
+}
+
+next();
+
     } catch (err) {
       toast(err.message, true);
       btn.disabled = false;
