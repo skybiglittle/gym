@@ -539,8 +539,20 @@ async function openLogger(ex, routineId = null, targetSets = 0) {
         method: 'POST',
         body: { exercise_id: ex.id, routine_id: routineId, sets: rows },
       });
-      dlg.close();
-      toast(`${r.sets} ${r.sets === 1 ? 'serie guardada' : 'series guardadas'}`);
+     
+dlg.close();
+
+const records = [];
+if (r.records?.weight) records.push('🏋️ Récord de peso');
+if (r.records?.reps) records.push('🔁 Récord de repeticiones');
+if (r.records?.volume) records.push('📈 Récord de volumen');
+
+if (records.length) {
+  toast(`🏆 ¡NUEVO RÉCORD PERSONAL! ${records.join(' · ')}`);
+} else {
+  toast(`${r.sets} ${r.sets === 1 ? 'serie guardada' : 'series guardadas'}`);
+}
+
     } catch (err) {
       toast(err.message, true);
       btn.disabled = false;
