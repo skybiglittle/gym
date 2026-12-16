@@ -280,6 +280,100 @@ app.post('/api/logs', auth, wrap(async (req, res) => {
 }));
 
 
+ // ---------- Mis récords ----------
+app.get('/api/records', auth, wrap(async (req, res) => {
+  const { rows } = await pool.query(
+    `SELECT
+       e.id AS exercise_id,
+       e.name,
+       e.muscle_group,
+       l.id AS log_id,
+       l.performed_at,
+       s.reps,
+       s.weight_kg::float AS weight
+     FROM workout_logs l
+     JOIN exercises e ON e.id = l.exercise_id
+     JOIN log_sets s ON s.log_id = l.id
+     WHERE l.user_id = $1
+     ORDER BY l.performed_at DESC`,
+    [req.user.id]
+  );
+
+  const records = new Map();
+
+  for (const row of rows) {
+    if (!records.has(row.exercise_id)) {
+      records.set(row.exercise_id, {
+        exercise_id: row.exercise_id,
+        name: row.name,
+        muscle_group: row.muscle_group,
+        maxWeight: 0,
+        maxWeightDate: null,
+        repsByWeight: new Map(),
+        sessions: new Map(),
+        maxVolume: 0,
+        maxVolumeDate: null
+      });
+    }
+
+    const record = records.get(row.exercise_id);
+    const weight = Number(row.weight);
+    const reps = Number(row.reps);
+    const date = row.performed_at;
+
+    // Récord de peso máximo.
+    if (weight > record.maxWeight) {
+      record.maxWeight = weight;
+      record.maxWeightDate = date;
+    }
+
+    // Récord de repeticiones para cada peso.
+    const key = weight.toFixed(2);
+    const previousReps = record.repsByWeight.get(key);
+
+    if (!previousReps || reps > previousReps.reps) {
+      record.repsByWeight.set(key, {
+        weight,
+        reps,
+        date
+      });
+    }
+
+    // Volumen total de cada sesión.
+    const session = record.sessions.get(row.log_id) || {
+      volume: 0,
+      date
+    };
+
+    session.volume += weight * reps;
+    record.sessions.set(row.log_id, session);
+  }
+
+  // Buscar la sesión con mayor volumen de cada ejercicio.
+  for (const record of records.values()) {
+    for (const session of record.sessions.values()) {
+      if (session.volume > record.maxVolume) {
+        record.maxVolume = session.volume;
+        record.maxVolumeDate = session.date;
+      }
+    }
+  }
+
+  const result = [...records.values()].map((record) => ({
+    exercise_id: record.exercise_id,
+    name: record.name,
+    muscle_group: record.muscle_group,
+    maxWeight: record.maxWeight,
+    maxWeightDate: record.maxWeightDate,
+    repsByWeight: [...record.repsByWeight.values()]
+      .sort((a, b) => a.weight - b.weight),
+    maxVolume: Math.round(record.maxVolume * 100) / 100,
+    maxVolumeDate: record.maxVolumeDate
+  }));
+
+  res.json(result);
+}));
+
 // Historial general (últimos 60 registros)
 app.get('/api/history', auth, wrap(async (req, res) => {
   const { rows } = await pool.query(
