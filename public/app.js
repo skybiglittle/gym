@@ -341,7 +341,15 @@ function render() {
     if (t.dataset.tab === state.tab) t.setAttribute('aria-current', 'page');
     else t.removeAttribute('aria-current');
   });
-  const views = { exercises: viewExercises, routines: viewRoutines, suggested: viewSuggested, history: viewHistory };
+const views = {
+  exercises: viewExercises,
+  routines: viewRoutines,
+  suggested: viewSuggested,
+  history: viewHistory,
+  records: viewRecords
+};
+
+  
   views[state.tab]();
   renderRest();
 }
