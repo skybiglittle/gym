@@ -144,39 +144,133 @@ app.get('/api/exercises/:id/history', auth, wrap(async (req, res) => {
   res.json(rows);
 }));
 
-// ---------- Registro de entrenamientos ----------
+
+ // ---------- Registro de entrenamientos ----------
 app.post('/api/logs', auth, wrap(async (req, res) => {
   const exerciseId = Number(req.body.exercise_id);
   const routineId = req.body.routine_id ? Number(req.body.routine_id) : null;
   const sets = Array.isArray(req.body.sets) ? req.body.sets : [];
 
   const clean = sets
-    .map((s) => ({ reps: parseInt(s.reps, 10), weight: parseFloat(String(s.weight).replace(',', '.')) || 0 }))
-    .filter((s) => Number.isInteger(s.reps) && s.reps > 0 && s.reps <= 1000 && s.weight >= 0 && s.weight <= 2000);
-  if (!clean.length) return res.status(400).json({ error: 'Añade al menos una serie con repeticiones.' });
+    .map((s) => ({
+      reps: parseInt(s.reps, 10),
+      weight: parseFloat(String(s.weight).replace(',', '.')) || 0
+    }))
+    .filter((s) =>
+      Number.isInteger(s.reps) &&
+      s.reps > 0 &&
+      s.reps <= 1000 &&
+      s.weight >= 0 &&
+      s.weight <= 2000
+    );
+
+  if (!clean.length) {
+    return res.status(400).json({
+      error: 'Añade al menos una serie con repeticiones.'
+    });
+  }
 
   const ex = await pool.query(
     'SELECT id FROM exercises WHERE id = $1 AND (user_id IS NULL OR user_id = $2)',
     [exerciseId, req.user.id]
   );
-  if (!ex.rowCount) return res.status(404).json({ error: 'Ejercicio no encontrado.' });
 
+  if (!ex.rowCount) {
+    return res.status(404).json({ error: 'Ejercicio no encontrado.' });
+  }
+
+  // 1. Consultar todo el historial anterior del ejercicio.
+  const previous = await pool.query(
+    `SELECT l.id AS log_id,
+            s.reps,
+            s.weight_kg::float AS weight
+     FROM workout_logs l
+     JOIN log_sets s ON s.log_id = l.id
+     WHERE l.user_id = $1 AND l.exercise_id = $2`,
+    [req.user.id, exerciseId]
+  );
+
+  let previousMaxWeight = 0;
+  let previousMaxVolume = 0;
+
+  const previousMaxRepsByWeight = new Map();
+  const previousVolumeBySession = new Map();
+
+  for (const row of previous.rows) {
+    const weight = Number(row.weight);
+    const reps = Number(row.reps);
+    const key = weight.toFixed(2);
+
+    // Mayor peso levantado anteriormente.
+    previousMaxWeight = Math.max(previousMaxWeight, weight);
+
+    // Mayor número de repeticiones con cada peso.
+    const oldReps = previousMaxRepsByWeight.get(key) || 0;
+    previousMaxRepsByWeight.set(key, Math.max(oldReps, reps));
+
+    // Sumar el volumen de cada sesión.
+    const volume = (previousVolumeBySession.get(row.log_id) || 0)
+      + weight * reps;
+
+    previousVolumeBySession.set(row.log_id, volume);
+  }
+
+  for (const volume of previousVolumeBySession.values()) {
+    previousMaxVolume = Math.max(previousMaxVolume, volume);
+  }
+
+  // 2. Calcular las marcas del entrenamiento actual.
+  const currentMaxWeight = Math.max(...clean.map((s) => s.weight));
+
+  const currentVolume = clean.reduce(
+    (total, s) => total + s.weight * s.reps,
+    0
+  );
+
+  // 3. Comprobar si hemos superado alguna marca.
+  const newWeightRecord = currentMaxWeight > previousMaxWeight;
+
+  const newRepsRecord = clean.some((s) => {
+    const key = s.weight.toFixed(2);
+    const oldReps = previousMaxRepsByWeight.get(key) || 0;
+    return s.reps > oldReps;
+  });
+
+  const newVolumeRecord =
+    currentVolume > 0 && currentVolume > previousMaxVolume;
+
+  // 4. Guardar el entrenamiento y sus series.
   const client = await pool.connect();
+
   try {
     await client.query('BEGIN');
+
     const log = await client.query(
       'INSERT INTO workout_logs (user_id, exercise_id, routine_id) VALUES ($1, $2, $3) RETURNING id',
       [req.user.id, exerciseId, routineId]
     );
+
     let n = 1;
+
     for (const s of clean) {
       await client.query(
         'INSERT INTO log_sets (log_id, set_number, reps, weight_kg) VALUES ($1, $2, $3, $4)',
         [log.rows[0].id, n++, s.reps, s.weight]
       );
     }
+
     await client.query('COMMIT');
-    res.json({ ok: true, sets: clean.length });
+
+    // 5. Devolver los récords al frontend.
+    res.json({
+      ok: true,
+      sets: clean.length,
+      records: {
+        weight: newWeightRecord,
+        reps: newRepsRecord,
+        volume: newVolumeRecord
+      }
+    });
   } catch (err) {
     await client.query('ROLLBACK');
     throw err;
@@ -184,6 +278,7 @@ app.post('/api/logs', auth, wrap(async (req, res) => {
     client.release();
   }
 }));
+
 
 // Historial general (últimos 60 registros)
 app.get('/api/history', auth, wrap(async (req, res) => {
