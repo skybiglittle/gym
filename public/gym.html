@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Cómo hacer 100 ejercicios · Series</title>
+<title>Biblioteca de ejercicios · Series</title>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
 :root{--bg:#e7ebee;--sf:#fff;--ink:#14212a;--mu:#566771;--ln:#c9d2d8;--ac:#1f5fbf;--r:6px}
@@ -44,14 +44,14 @@ summary b{font:700 21px/1.15 "Barlow Condensed",sans-serif;flex:1;min-width:150p
 </head>
 <body>
 <header><div class="w"><h1>Cómo hacer cada ejercicio</h1>
-<p>100 ejercicios de máquina y de peso corporal: cómo colocarte y cómo moverte. Marca los que quieras.</p></div></header>
+<p>Biblioteca de ejercicios: máquinas, poleas, multipower, mancuernas, bandas y peso corporal. Marca los que quieras.</p></div></header>
 <main><div class="w">
 <input type="search" id="q" placeholder="Buscar: flexiones, prensa, plancha…" aria-label="Buscar">
-<div class="chips" id="ft"></div>
-<div class="chips" id="fg"></div>
+<div class="chips" id="ft" aria-label="Filtrar por material"></div>
+<div class="chips" id="fg" aria-label="Filtrar por grupo muscular"></div>
 <div class="count" id="cnt"></div>
 <div id="list"></div>
-<p class="note">Son pautas generales. Empieza con poco peso, y si dudas de tu técnica, pide a alguien del gimnasio que te la revise.</p>
+<p class="note">Son pautas generales, no una prescripción individual. Empieza con poco peso y recorrido cómodo; no fuerces movimientos que provoquen dolor. Si tienes molestias o dudas técnicas, consulta con un profesional.</p>
 </div></main>
 <div class="bar"><div class="w">
 <strong id="sn"></strong>
@@ -62,15 +62,16 @@ summary b{font:700 21px/1.15 "Barlow Condensed",sans-serif;flex:1;min-width:150p
 <script>
 const G={Pe:'Pecho',Es:'Espalda',Ho:'Hombro',Bi:'Bíceps',Tr:'Tríceps',Pi:'Piernas',Co:'Core'};
 const COL={Pe:'#c8312b',Es:'#1f5fbf',Ho:'#2e8b57',Bi:'#e0701f',Tr:'#7a4fb5',Pi:'#e6b422',Co:'#5b6b75'};
-const T={M:'Máquina',C:'Peso corporal'};
-// [nombre, grupo, tipo (M máquina / C peso corporal), cómo colocarte, cómo hacerlo]
+const T={M:'Máquina',P:'Polea',S:'Multipower',D:'Mancuernas',B:'Banda elástica',C:'Peso corporal'};
+// [nombre, grupo, material, cómo colocarte, cómo hacerlo]
+// M máquina · P polea · S multipower · D mancuernas · B banda · C peso corporal
 const D=[
 ['Press de pecho en máquina','Pe','M','Ajusta el asiento para que las asas queden a la altura del pecho. Espalda pegada y pies firmes.','Empuja sin bloquear los codos y vuelve despacio hasta notar el estiramiento.'],
 ['Press de pecho inclinado en máquina','Pe','M','Asas a la altura de la clavícula. Omóplatos atrás y abajo.','Empuja arriba y adelante; baja controlado, sin rebotar.'],
 ['Peck deck (aperturas)','Pe','M','Asiento a la altura que deje codos y antebrazos a la altura del pecho. Espalda apoyada.','Junta los brazos delante del pecho con codos algo flexionados; abre sin pasar la línea del hombro.'],
-['Cruce de poleas','Pe','M','Poleas altas, un pie adelantado, tronco algo inclinado y codos ligeramente flexionados.','Cierra los brazos en arco hasta cruzar las manos; vuelve despacio.'],
+['Cruce de poleas','Pe','P','Poleas altas, un pie adelantado, tronco algo inclinado y codos ligeramente flexionados.','Cierra los brazos en arco hasta cruzar las manos; vuelve despacio.'],
 ['Press de pecho declinado en máquina','Pe','M','Asiento que deje las asas a la altura de la parte baja del pecho.','Empuja hacia delante y abajo; vuelve controlando.'],
-['Press de banca en Smith','Pe','M','Tumbado con la barra sobre el pecho, pies en el suelo, omóplatos juntos, agarre algo más ancho que los hombros.','Desbloquea, baja a la zona media del pecho y empuja. Pon los topes de seguridad.'],
+['Press de banca en Smith','Pe','S','Tumbado con la barra sobre el pecho, pies en el suelo, omóplatos juntos, agarre algo más ancho que los hombros.','Desbloquea, baja a la zona media del pecho y empuja. Pon los topes de seguridad.'],
 ['Flexiones','Pe','C','Manos algo más anchas que los hombros, cuerpo recto de cabeza a talones, abdomen apretado.','Baja el pecho hasta casi tocar el suelo con codos a 45° y empuja sin hundir la cadera.'],
 ['Flexiones con manos elevadas','Pe','C','Manos en un banco o escalón, cuerpo recto. Cuanto más alto el apoyo, más fácil.','Baja el pecho al borde y empuja. Buena forma de empezar.'],
 ['Flexiones declinadas','Pe','C','Pies sobre un banco, manos en el suelo bajo los hombros, cuerpo en línea.','Baja controlado con codos a 45° y empuja; trabaja más el pecho superior.'],
@@ -81,14 +82,14 @@ const D=[
 ['Flexiones con palmada','Pe','C','Posición de flexión normal con el abdomen firme.','Baja y empuja explosivo para despegar las manos; aterriza con codos flexionados. Avanzado.'],
 ['Jalón al pecho','Es','M','Ajusta el rodillo sobre los muslos. Agarre ancho, pecho sacado y ligera inclinación atrás.','Tira de la barra hacia la clavícula con codos hacia abajo; sube despacio.'],
 ['Jalón con agarre neutro','Es','M','Asiento fijo con rodillos, asas paralelas y espalda recta.','Tira hacia el pecho juntando los omóplatos; vuelve estirando por completo.'],
-['Remo en polea baja','Es','M','Sentado, pies en las plataformas, rodillas flexionadas y espalda recta.','Tira del agarre hacia el abdomen juntando omóplatos; no balancees el tronco.'],
+['Remo en polea baja','Es','P','Sentado, pies en las plataformas, rodillas flexionadas y espalda recta.','Tira del agarre hacia el abdomen juntando omóplatos; no balancees el tronco.'],
 ['Remo en máquina con apoyo de pecho','Es','M','Pecho en el cojín, asas a la altura del pecho y brazos estirados.','Lleva los codos atrás pegados al cuerpo; pausa un segundo y vuelve.'],
 ['Remo en máquina (agarre ancho)','Es','M','Pecho apoyado y asas anchas a la altura del hombro.','Lleva los codos atrás y afuera, juntando omóplatos.'],
 ['Pull-over en máquina','Es','M','Eje de la máquina a la altura de tus hombros, codos sobre las almohadillas.','Baja los codos hacia las caderas con brazos casi rectos; vuelve controlado.'],
 ['Dominadas asistidas en máquina','Es','M','Elige contrapeso, rodillas en la plataforma y agarre algo más ancho que los hombros.','Sube hasta pasar la barbilla y baja despacio. Reduce la ayuda según progreses.'],
-['Jalón con brazos rectos en polea','Es','M','De pie frente a la polea alta, brazos estirados y cadera ligeramente atrás.','Baja la barra hasta los muslos con brazos casi rectos; sube despacio.'],
+['Jalón con brazos rectos en polea','Es','P','De pie frente a la polea alta, brazos estirados y cadera ligeramente atrás.','Baja la barra hasta los muslos con brazos casi rectos; sube despacio.'],
 ['Hiperextensiones','Es','M','Cadera en el borde del cojín, tobillos fijos y cuerpo recto.','Baja el tronco con la espalda neutra y sube hasta quedar alineado; no arquees de más.'],
-['Remo unilateral en polea','Es','M','Frente a la polea baja, agarre a una mano y tronco estable.','Tira hacia la cadera con el codo pegado; vuelve estirando el brazo.'],
+['Remo unilateral en polea','Es','P','Frente a la polea baja, agarre a una mano y tronco estable.','Tira hacia la cadera con el codo pegado; vuelve estirando el brazo.'],
 ['Dominadas','Es','C','Agarre algo más ancho que los hombros, brazos estirados y abdomen apretado.','Sube hasta pasar la barbilla con los codos hacia abajo; baja controlado.'],
 ['Dominadas supinas (chin-up)','Es','C','Agarre con palmas hacia ti, a la anchura de los hombros.','Sube la barbilla sobre la barra y baja despacio. Trabaja también el bíceps.'],
 ['Remo invertido','Es','C','Tumbado bajo una barra baja o anillas, cuerpo recto y talones en el suelo.','Tira del pecho hacia la barra juntando omóplatos; baja controlado.'],
@@ -97,25 +98,25 @@ const D=[
 ['Press de hombros en máquina','Ho','M','Asiento con las asas a la altura de los hombros y espalda apoyada.','Empuja arriba sin bloquear codos; baja hasta la altura de las orejas.'],
 ['Elevaciones laterales en máquina','Ho','M','Codos en los cojines, hombros relajados y espalda apoyada.','Sube los brazos hasta la altura del hombro; baja sin dejar caer el peso.'],
 ['Pájaros en máquina','Ho','M','Pecho contra el cojín, asas a la altura de los hombros y codos algo flexionados.','Abre los brazos atrás juntando omóplatos; vuelve controlado.'],
-['Elevaciones laterales en polea','Ho','M','De lado a la polea baja, agarre a una mano cruzando el cuerpo.','Sube el brazo hacia el lateral hasta el hombro con el codo ligeramente flexionado.'],
-['Face pull en polea','Ho','M','Polea a la altura de la cara, cuerda, un paso atrás y pulgares hacia atrás.','Tira hacia la cara abriendo los codos; junta omóplatos y vuelve despacio.'],
-['Press de hombros en Smith','Ho','M','Banco casi vertical, barra a la altura de la barbilla y espalda apoyada.','Empuja arriba hasta casi estirar y baja controlado. Usa los topes.'],
+['Elevaciones laterales en polea','Ho','P','De lado a la polea baja, agarre a una mano cruzando el cuerpo.','Sube el brazo hacia el lateral hasta el hombro con el codo ligeramente flexionado.'],
+['Face pull en polea','Ho','P','Polea a la altura de la cara, cuerda, un paso atrás y pulgares hacia atrás.','Tira hacia la cara abriendo los codos; junta omóplatos y vuelve despacio.'],
+['Press de hombros en Smith','Ho','S','Banco casi vertical, barra a la altura de la barbilla y espalda apoyada.','Empuja arriba hasta casi estirar y baja controlado. Usa los topes.'],
 ['Flexiones pike','Ho','C','Cadera alta formando una V y manos algo más anchas que los hombros.','Baja la cabeza al suelo entre las manos y empuja hacia arriba.'],
 ['Flexiones pike con pies elevados','Ho','C','Pies en un banco, cadera alta y manos bajo los hombros.','Baja la cabeza entre las manos y empuja. Más difícil que la pike normal.'],
 ['Plancha con toque de hombro','Ho','C','Plancha alta con los pies algo separados.','Toca el hombro contrario con una mano sin girar la cadera; alterna.'],
 ['Y-T-W en suelo','Ho','C','Boca abajo, frente apoyada y brazos estirados al frente.','Eleva los brazos formando una Y, una T y una W, 2 s en cada letra.'],
 ['Pino en pared','Ho','C','De espaldas a la pared, manos en el suelo; sube las piernas con el cuerpo recto.','Mantén abdomen firme y hombros activos. Solo si ya dominas las flexiones.'],
 ['Curl en máquina (predicador)','Bi','M','Pecho en el cojín, axilas en el borde y agarre con palmas hacia arriba.','Flexiona los codos hasta los hombros; baja lento sin bloquear del todo.'],
-['Curl en polea baja','Bi','M','De pie frente a la polea, barra recta y codos pegados al cuerpo.','Sube la barra sin mover los codos; baja despacio.'],
-['Curl con cuerda en polea','Bi','M','Polea baja, cuerda con agarre neutro y codos a los costados.','Sube girando las manos hacia fuera al final; baja controlado.'],
-['Curl en polea alta (doble bíceps)','Bi','M','Entre dos poleas altas, brazos abiertos a la altura de los hombros.','Flexiona llevando las manos hacia las orejas; vuelve despacio.'],
-['Curl a una mano en polea','Bi','M','Frente a la polea baja, agarre con la palma arriba y codo pegado.','Flexiona hasta el hombro; baja controlado y cambia de brazo.'],
+['Curl en polea baja','Bi','P','De pie frente a la polea, barra recta y codos pegados al cuerpo.','Sube la barra sin mover los codos; baja despacio.'],
+['Curl con cuerda en polea','Bi','P','Polea baja, cuerda con agarre neutro y codos a los costados.','Sube girando las manos hacia fuera al final; baja controlado.'],
+['Curl en polea alta (doble bíceps)','Bi','P','Entre dos poleas altas, brazos abiertos a la altura de los hombros.','Flexiona llevando las manos hacia las orejas; vuelve despacio.'],
+['Curl a una mano en polea','Bi','P','Frente a la polea baja, agarre con la palma arriba y codo pegado.','Flexiona hasta el hombro; baja controlado y cambia de brazo.'],
 ['Curl en máquina sentado','Bi','M','Asiento donde los codos queden alineados con el eje de la máquina.','Flexiona hasta contraer el bíceps; vuelve despacio.'],
 ['Curl con barra baja (supino)','Bi','C','Tumbado bajo una barra baja, palmas hacia ti y cuerpo recto.','Tira flexionando los codos; baja controlado.'],
 ['Isométrico de bíceps con toalla','Bi','C','Toalla bajo un pie o atada a un punto fijo; tira hacia arriba.','Mantén 20-30 s tirando con fuerza controlada; cambia de brazo.'],
-['Extensión en polea (barra)','Tr','M','Frente a la polea alta, codos pegados y agarre con palmas abajo.','Empuja la barra hacia abajo hasta estirar; sube sin separar los codos.'],
+['Extensión en polea (barra)','Tr','P','Frente a la polea alta, codos pegados y agarre con palmas abajo.','Empuja la barra hacia abajo hasta estirar; sube sin separar los codos.'],
 ['Extensión con cuerda','Tr','M','Polea alta con cuerda y codos pegados al cuerpo.','Baja la cuerda y abre las manos al final; vuelve despacio.'],
-['Extensión sobre la cabeza en polea','Tr','M','De espaldas a la polea, cuerda tras la cabeza y un pie adelantado.','Estira los brazos hacia delante y arriba; vuelve con los codos cerrados.'],
+['Extensión sobre la cabeza en polea','Tr','P','De espaldas a la polea, cuerda tras la cabeza y un pie adelantado.','Estira los brazos hacia delante y arriba; vuelve con los codos cerrados.'],
 ['Press de tríceps en máquina','Tr','M','Espalda apoyada, codos pegados y asas a la altura del pecho.','Empuja estirando los brazos; vuelve sin soltar la tensión.'],
 ['Fondos asistidos en máquina','Tr','M','Elige contrapeso, rodillas en la plataforma y cuerpo vertical.','Baja con los codos hacia atrás y empuja; el cuerpo erguido trabaja más el tríceps.'],
 ['Fondos en banco','Tr','C','Manos en el borde del banco, piernas estiradas y cadera cerca del banco.','Baja hasta codos a 90° y empuja; evita encoger los hombros.'],
@@ -134,9 +135,9 @@ const D=[
 ['Elevación de talones de pie en máquina','Pi','M','Hombros bajo los cojines, antepié en el borde y piernas estiradas.','Sube de puntillas, pausa arriba y baja hasta estirar.'],
 ['Patada de glúteo en máquina','Pi','M','Pecho en el apoyo, pie en el pedal y espalda recta.','Empuja el pedal atrás apretando el glúteo; vuelve sin soltar la tensión.'],
 ['Hip thrust en máquina','Pi','M','Espalda alta apoyada, cinturón sobre la cadera y pies al ancho de caderas.','Sube la cadera hasta alinear hombros, caderas y rodillas; aprieta los glúteos.'],
-['Sentadilla en Smith','Pi','M','Barra sobre los trapecios, pies algo adelantados y espalda recta.','Baja hasta muslos paralelos y sube empujando con los talones.'],
-['Zancada en Smith','Pi','M','Barra en los trapecios, un pie adelantado y tronco erguido.','Baja la rodilla trasera hacia el suelo y empuja con la pierna delantera.'],
-['Patada de glúteo en polea','Pi','M','Tobillera en un pie, apoyo en la máquina y tronco ligeramente inclinado.','Lleva la pierna atrás apretando el glúteo sin arquear la espalda.'],
+['Sentadilla en Smith','Pi','S','Barra sobre los trapecios, pies algo adelantados y espalda recta.','Baja hasta muslos paralelos y sube empujando con los talones.'],
+['Zancada en Smith','Pi','S','Barra en los trapecios, un pie adelantado y tronco erguido.','Baja la rodilla trasera hacia el suelo y empuja con la pierna delantera.'],
+['Patada de glúteo en polea','Pi','P','Tobillera en un pie, apoyo en la máquina y tronco ligeramente inclinado.','Lleva la pierna atrás apretando el glúteo sin arquear la espalda.'],
 ['Sentadilla','Pi','C','Pies al ancho de hombros, puntas algo abiertas y pecho arriba.','Baja la cadera atrás y abajo con las rodillas hacia los pies; sube empujando el suelo.'],
 ['Zancadas','Pi','C','De pie, da un paso largo con el tronco erguido.','Baja hasta rodillas a 90° y empuja para volver; alterna.'],
 ['Sentadilla búlgara','Pi','C','Pie trasero sobre un banco y el delantero a un paso largo.','Baja con el tronco erguido hasta el muslo paralelo y sube con la pierna delantera.'],
@@ -152,9 +153,9 @@ const D=[
 ['Nordic curl','Pi','C','De rodillas con los talones fijos bajo un apoyo y cuerpo recto.','Baja lo más lento posible y empuja con las manos para volver. Avanzado.'],
 ['Crunch en máquina','Co','M','Sentado, agarra las asas y apoya los pies.','Flexiona el tronco llevando costillas hacia la pelvis; vuelve lento sin tirar con los brazos.'],
 ['Rotación de tronco en máquina','Co','M','Sentado con la pelvis fija y el cojín a la altura del pecho.','Gira el tronco con control sin mover la cadera; alterna lados.'],
-['Crunch en polea alta','Co','M','De rodillas frente a la polea alta, cuerda a los lados de la cabeza.','Flexiona el tronco llevando los codos hacia las rodillas con la cadera quieta.'],
+['Crunch en polea alta','Co','P','De rodillas frente a la polea alta, cuerda a los lados de la cabeza.','Flexiona el tronco llevando los codos hacia las rodillas con la cadera quieta.'],
 ['Elevación de piernas en silla romana','Co','M','Antebrazos en los apoyos, espalda pegada y piernas colgando.','Sube las rodillas al pecho inclinando la pelvis; baja despacio sin balanceo.'],
-['Woodchop en polea','Co','M','De lado a la polea alta, pies al ancho de hombros y manos juntas.','Baja en diagonal girando el tronco; vuelve controlado.'],
+['Woodchop en polea','Co','P','De lado a la polea alta, pies al ancho de hombros y manos juntas.','Baja en diagonal girando el tronco; vuelve controlado.'],
 ['Plancha','Co','C','Antebrazos bajo los hombros, cuerpo recto y glúteos y abdomen apretados.','Mantén 20-60 s sin hundir ni subir la cadera.'],
 ['Plancha lateral','Co','C','De lado, antebrazo bajo el hombro y pies apilados.','Eleva la cadera hasta alinear el cuerpo y mantén 20-40 s por lado.'],
 ['Crunch abdominal','Co','C','Tumbado, rodillas flexionadas y manos tras la cabeza sin tirar.','Eleva los hombros del suelo contrayendo el abdomen; baja controlado.'],
@@ -165,36 +166,35 @@ const D=[
 ['Bird dog','Co','C','A cuatro apoyos con la espalda neutra.','Estira brazo y pierna contrarios y mantén 2 s sin girar la cadera; alterna.'],
 ['Hollow hold','Co','C','Tumbado con brazos arriba y la zona lumbar pegada al suelo.','Eleva hombros y piernas formando una banana y aguanta 15-30 s.'],
 ['Elevaciones en V','Co','C','Tumbado con los brazos extendidos sobre la cabeza.','Sube tronco y piernas a la vez para tocar los pies; baja controlado. Avanzado.'],
-  
-['Press de pecho con mancuernas','Pe','C','Tumbado en un banco, pies apoyados y mancuernas a ambos lados del pecho.','Empuja hacia arriba sin chocar las mancuernas y baja lentamente.'],
-['Aperturas con mancuernas','Pe','C','Tumbado en banco, mancuernas sobre el pecho y codos ligeramente flexionados.','Abre los brazos en arco hasta notar tensión en el pecho y vuelve a juntarlos.'],
-['Flexiones inclinadas en multipower','Pe','M','Coloca la barra a una altura cómoda y agarra algo más ancho que los hombros.','Baja el pecho hacia la barra y empuja manteniendo el cuerpo recto.'],
-['Press de pecho unilateral en polea','Pe','M','Colócate de pie frente a una polea a la altura del pecho.','Empuja hacia delante con un brazo sin girar el tronco; cambia de lado.'],
-['Remo con mancuerna apoyado','Es','C','Apoya una mano y una rodilla en un banco, manteniendo la espalda neutra.','Lleva la mancuerna hacia la cadera con el codo pegado al cuerpo.'],
-['Remo en polea con agarre abierto','Es','M','Siéntate frente a la polea con un agarre ancho y espalda estable.','Lleva el agarre hacia el pecho abriendo los codos y vuelve despacio.'],
+['Press de pecho con mancuernas','Pe','D','Tumbado en un banco, pies apoyados y mancuernas a ambos lados del pecho.','Empuja hacia arriba sin chocar las mancuernas y baja lentamente.'],
+['Aperturas con mancuernas','Pe','D','Tumbado en banco, mancuernas sobre el pecho y codos ligeramente flexionados.','Abre los brazos en arco hasta notar tensión en el pecho y vuelve a juntarlos.'],
+['Flexiones inclinadas en multipower','Pe','S','Coloca la barra a una altura cómoda y agarra algo más ancho que los hombros.','Baja el pecho hacia la barra y empuja manteniendo el cuerpo recto.'],
+['Press de pecho unilateral en polea','Pe','P','Colócate de pie frente a una polea a la altura del pecho.','Empuja hacia delante con un brazo sin girar el tronco; cambia de lado.'],
+['Remo con mancuerna apoyado','Es','D','Apoya una mano y una rodilla en un banco, manteniendo la espalda neutra.','Lleva la mancuerna hacia la cadera con el codo pegado al cuerpo.'],
+['Remo en polea con agarre abierto','Es','P','Siéntate frente a la polea con un agarre ancho y espalda estable.','Lleva el agarre hacia el pecho abriendo los codos y vuelve despacio.'],
 ['Remo unilateral en máquina','Es','M','Apoya el pecho y agarra una de las asas con una mano.','Lleva el codo hacia atrás sin girar el tronco; alterna los brazos.'],
-['Jalón unilateral en polea','Es','M','Colócate frente a una polea alta con un agarre individual.','Tira del codo hacia las costillas y regresa lentamente.'],
-['Remo con banda elástica','Es','C','Siéntate con las piernas extendidas y la banda rodeando los pies.','Tira de la banda hacia el abdomen juntando los omóplatos.'],
-['Curl martillo con mancuernas','Bi','C','De pie, mancuernas a los lados y palmas enfrentadas.','Flexiona los codos manteniendo las palmas enfrentadas y baja despacio.'],
+['Jalón unilateral en polea','Es','P','Colócate frente a una polea alta con un agarre individual.','Tira del codo hacia las costillas y regresa lentamente.'],
+['Remo con banda elástica','Es','B','Siéntate con las piernas extendidas y la banda rodeando los pies.','Tira de la banda hacia el abdomen juntando los omóplatos.'],
+['Curl martillo con mancuernas','Bi','D','De pie, mancuernas a los lados y palmas enfrentadas.','Flexiona los codos manteniendo las palmas enfrentadas y baja despacio.'],
 ['Curl concentrado','Bi','C','Sentado, apoya el codo en la cara interna del muslo.','Flexiona el brazo llevando la mancuerna hacia el hombro y baja lentamente.'],
-['Curl alterno con mancuernas','Bi','C','De pie, brazos a los lados y palmas mirando hacia delante.','Flexiona un brazo y después el otro sin balancear el cuerpo.'],
-['Curl inverso en polea','Bi','M','Frente a una polea baja con barra recta y palmas hacia abajo.','Flexiona los codos manteniendo las muñecas rectas y baja controladamente.'],
+['Curl alterno con mancuernas','Bi','D','De pie, brazos a los lados y palmas mirando hacia delante.','Flexiona un brazo y después el otro sin balancear el cuerpo.'],
+['Curl inverso en polea','Bi','P','Frente a una polea baja con barra recta y palmas hacia abajo.','Flexiona los codos manteniendo las muñecas rectas y baja controladamente.'],
 ['Extensión de tríceps unilateral','Tr','M','Frente a una polea alta con un agarre individual y codo pegado al cuerpo.','Extiende el codo hacia abajo y vuelve lentamente.'],
-['Press francés con mancuernas','Tr','C','Tumbado en banco, mancuernas sobre el pecho y codos flexionados.','Extiende los codos llevando las mancuernas hacia arriba sin mover los brazos.'],
-['Patada de tríceps con mancuerna','Tr','C','Inclina ligeramente el tronco con apoyo estable y brazo pegado al cuerpo.','Extiende el codo hacia atrás y vuelve lentamente.'],
-['Extensión de tríceps con banda','Tr','C','Sujeta una banda elástica detrás de la cabeza, sin forzar el cuello.','Extiende los codos manteniendo los brazos estables.'],
+['Press francés con mancuernas','Tr','D','Tumbado en banco, mancuernas sobre el pecho y codos flexionados.','Extiende los codos llevando las mancuernas hacia arriba sin mover los brazos.'],
+['Patada de tríceps con mancuerna','Tr','D','Inclina ligeramente el tronco con apoyo estable y brazo pegado al cuerpo.','Extiende el codo hacia atrás y vuelve lentamente.'],
+['Extensión de tríceps con banda','Tr','B','Sujeta una banda elástica detrás de la cabeza, sin forzar el cuello.','Extiende los codos manteniendo los brazos estables.'],
 ['Prensa de piernas unilateral','Pi','M','Apoya un pie en el centro de la plataforma y mantén la pelvis estable.','Flexiona la rodilla hasta un recorrido cómodo y empuja sin bloquearla.'],
 ['Curl femoral unilateral','Pi','M','Ajusta la máquina para trabajar una pierna y alinea la rodilla con el eje.','Flexiona la rodilla llevando el talón hacia atrás y vuelve lentamente.'],
 ['Extensión de cuádriceps unilateral','Pi','M','Ajusta el rodillo sobre el tobillo y alinea la rodilla con el eje.','Extiende una pierna sin dar impulso y baja controladamente.'],
-['Abducción de cadera con polea','Pi','M','Coloca una tobillera y sujétate a un soporte estable.','Separa la pierna lateralmente sin inclinar el tronco.'],
-['Aducción de cadera con polea','Pi','M','Coloca una tobillera y sitúate de lado a la polea baja.','Cruza la pierna hacia dentro sin girar la pelvis.'],
+['Abducción de cadera con polea','Pi','P','Coloca una tobillera y sujétate a un soporte estable.','Separa la pierna lateralmente sin inclinar el tronco.'],
+['Aducción de cadera con polea','Pi','P','Coloca una tobillera y sitúate de lado a la polea baja.','Cruza la pierna hacia dentro sin girar la pelvis.'],
 ['Puente de glúteo unilateral','Pi','C','Tumbado boca arriba, una rodilla flexionada y la otra pierna elevada.','Eleva la pelvis apretando el glúteo de apoyo y baja lentamente.'],
 ['Abducción de cadera tumbado','Pi','C','Túmbate de lado con las piernas estiradas y la cadera alineada.','Eleva la pierna superior sin girar la pelvis y bájala despacio.'],
 ['Clamshell (concha)','Pi','C','Túmbate de lado con las rodillas flexionadas y los pies juntos.','Abre la rodilla superior sin separar los pies ni girar la pelvis.'],
 ['Gemelo en prensa','Pi','M','Coloca los antepiés en la parte inferior de la plataforma.','Estira los tobillos elevando los talones y baja hasta notar el estiramiento.'],
 ['Sentadilla a cajón','Pi','C','Colócate delante de un banco estable con los pies al ancho de hombros.','Lleva la cadera atrás hasta tocar suavemente el banco y vuelve a subir.'],
 ['Elevación de talones unilateral','Pi','C','De pie, agárrate a un soporte y apoya el peso en un solo pie.','Eleva el talón, mantén un instante y baja lentamente.'],
-['Pallof press en polea','Co','M','Colócate de lado a una polea a la altura del pecho y sujeta el agarre con ambas manos.','Extiende los brazos al frente evitando que la polea gire tu tronco.'],
+['Pallof press en polea','Co','P','Colócate de lado a una polea a la altura del pecho y sujeta el agarre con ambas manos.','Extiende los brazos al frente evitando que la polea gire tu tronco.'],
 ['Crunch inverso','Co','C','Tumbado boca arriba con las rodillas flexionadas y los pies elevados.','Acerca las rodillas al pecho elevando ligeramente la pelvis y baja despacio.'],
 ['Plancha sobre banco','Co','C','Apoya los antebrazos en un banco estable y extiende las piernas.','Mantén el cuerpo recto contrayendo abdomen y glúteos.'],
 ['Plancha lateral con rodillas','Co','C','Túmbate de lado con las rodillas flexionadas y el antebrazo apoyado.','Eleva la cadera hasta alinear hombros y pelvis; mantén la posición.'],
@@ -202,17 +202,18 @@ const D=[
 ['Bird dog con pausa','Co','C','Colócate a cuatro apoyos con las manos bajo los hombros.','Extiende brazo y pierna contrarios, mantén 3 segundos y alterna.'],
 ['Marcha abdominal tumbado','Co','C','Tumbado boca arriba con las rodillas flexionadas y pies apoyados.','Levanta un pie unos centímetros sin mover la pelvis y alterna.'],
 ['Respiración abdominal diafragmática','Co','C','Tumbado boca arriba con las rodillas flexionadas y una mano sobre el abdomen.','Inspira suavemente expandiendo el abdomen y expulsa el aire despacio.'],
-['Press Pallof con banda','Co','C','Ancla una banda a la altura del pecho y colócate de lado.','Extiende los brazos delante del pecho resistiendo la rotación del cuerpo.'],
+['Press Pallof con banda','Co','B','Ancla una banda a la altura del pecho y colócate de lado.','Extiende los brazos delante del pecho resistiendo la rotación del cuerpo.'],
 ['Elevación de rodillas sentado','Co','C','Siéntate en un banco con la espalda estable y las manos apoyadas.','Eleva las rodillas hacia el pecho y vuelve despacio sin balancearte.'],
-['Flexión de muñeca con mancuerna','Bi','C','Sentado, apoya el antebrazo sobre el muslo con la palma hacia arriba.','Flexiona la muñeca levantando la mancuerna y baja lentamente.'],
-['Extensión de muñeca con mancuerna','Bi','C','Apoya el antebrazo sobre el muslo con la palma hacia abajo.','Eleva el dorso de la mano y vuelve lentamente.']
-
-
+['Flexión de muñeca con mancuerna','Bi','D','Sentado, apoya el antebrazo sobre el muslo con la palma hacia arriba.','Flexiona la muñeca levantando la mancuerna y baja lentamente.'],
+['Extensión de muñeca con mancuerna','Bi','D','Apoya el antebrazo sobre el muslo con la palma hacia abajo.','Eleva el dorso de la mano y vuelve lentamente.']
 ].map(([n,g,t,p,h],i)=>({id:i,n,g,t,p,h}));
 
 const $=s=>document.querySelector(s);
 const ls=(k,v)=>{try{return v===undefined?localStorage.getItem(k):localStorage.setItem(k,v)}catch(e){return null}};
-let sel=new Set(JSON.parse(ls('sel')||'[]'));
+let sel;
+try{sel=new Set(JSON.parse(ls('sel')||'[]').filter(Number.isInteger));}catch(e){sel=new Set();}
+for(const id of [...sel]) if(id<0||id>=D.length) sel.delete(id);
+ls('sel',JSON.stringify([...sel]));
 const f={g:'',t:'',q:'',only:false};
 const pl=g=>`<span class="pl" style="--c:${COL[g]}"></span>`;
 
@@ -246,7 +247,7 @@ $('#list').addEventListener('change',e=>{
   const id=Number(e.target.dataset.id);
   e.target.checked?sel.add(id):sel.delete(id);
   ls('sel',JSON.stringify([...sel]));
-  if(f.only)draw();else{e.target.closest('.card').classList.toggle('on',e.target.checked);draw.count&&0;updateBar()}
+  if(f.only)draw();else{e.target.closest('.card').classList.toggle('on',e.target.checked);updateBar()}
 });
 function updateBar(){
   const n=sel.size;
