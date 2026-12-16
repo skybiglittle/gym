@@ -347,7 +347,7 @@ function render() {
 }
 
 // ---------- Series: editor compartido (ventana de ejercicio y entreno guiado) ----------
-const blankRow = () => ({ reps: '', weight: '', done: false });
+const blankRow = () => ({ reps: '10', weight: '', done: false });
 
 function initialRows(history, targetSets = 0) {
   const last = history[0];
