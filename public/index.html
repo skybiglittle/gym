@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Series · Registro de gimnasio</title>
+  <meta name="theme-color" content="#14212a">
+  <meta name="description" content="Apunta tus series, crea rutinas y sigue tu progreso.">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Series">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <!-- Pantalla de acceso -->
+  <main id="auth" class="auth" hidden>
+    <div class="auth-card">
+      <h1 class="brand brand-big">Series</h1>
+      <p class="auth-sub">Apunta cada serie. Mira cómo subes.</p>
+      <form id="auth-form" autocomplete="on">
+        <label>Usuario
+          <input id="a-user" name="username" autocomplete="username" required minlength="3" maxlength="30">
+        </label>
+        <label>Contraseña
+          <input id="a-pass" name="password" type="password" autocomplete="current-password" required minlength="4">
+        </label>
+        <p id="auth-error" class="error" role="alert"></p>
+        <button class="btn btn-primary" id="auth-submit" type="submit">Entrar</button>
+      </form>
+      <button class="link" id="auth-toggle" type="button">No tengo cuenta, quiero crear una</button>
+    </div>
+  </main>
+
+  <!-- Aplicación -->
+  <div id="app" hidden>
+    <header class="topbar">
+      <span class="brand">Series</span>
+      <nav class="tabs" id="tabs" aria-label="Secciones">
+        <button data-tab="exercises" class="tab">Ejercicios</button>
+        <button data-tab="routines" class="tab">Mis rutinas</button>
+        <button data-tab="suggested" class="tab">Sugeridas</button>
+        <button data-tab="history" class="tab">Historial</button>
+      </nav>
+      <div class="who">
+        <span id="who-name"></span>
+        <button class="link light" id="logout" type="button">Salir</button>
+      </div>
+    </header>
+    <main id="view" class="view"></main>
+  </div>
+
+  <!-- Ventana para apuntar series -->
+  <dialog id="logger"></dialog>
+
+  <!-- Barra de descanso (aparece sola cuando el temporizador está en marcha) -->
+  <div id="rest-global" class="rest rest-global" data-rest hidden></div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
