@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Entrena en casa</title>
+<meta name="claude:search" content="Aplicación para crear rutinas de ejercicio en casa. Eliges material (sin material o con mancuernas), grupos musculares, número de ejercicios, tiempo disponible y descanso, y genera una rutina con series, explicación de cada ejercicio, modo manos libres con aviso de voz y cuenta atrás que pasa solo de un ejercicio a otro, y registro semanal de series por grupo. Parecida a una app de fitness en casa.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700&family=Barlow:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#EAF0E6;--sf:#fff;--ink:#16231C;--mu:#55655B;--ln:#CBD6C7;--s:#2340E8;--m:#D9481F;--ac:var(--s);--on:#fff;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#101A14;--sf:#18261D;--ink:#E6EFE8;--mu:#9DB0A3;--ln:#2B3E31;--s:#8FA0FF;--m:#FF8F6B;--on:#101A14;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#101A14;--sf:#18261D;--ink:#E6EFE8;--mu:#9DB0A3;--ln:#2B3E31;--s:#8FA0FF;--m:#FF8F6B;--on:#101A14;color-scheme:dark}
+*{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.5 Barlow,system-ui,sans-serif}
+body.m{--ac:var(--m)}
+main{max-width:560px;margin:0 auto;padding:20px 16px 48px}
+h1,h2{font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-weight:700;line-height:1.05;margin:0}
+h1{font-size:44px;margin-bottom:6px}
+h2{font-size:26px;margin:28px 0 10px}
+.lead{color:var(--mu);margin:0 0 22px}
+.lbl{font-weight:600;margin:20px 0 8px}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,summary:focus-visible{outline:3px solid var(--ac);outline-offset:2px}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.seg button,.chip{min-height:48px;border:2px solid var(--ln);background:var(--sf);border-radius:10px;padding:8px 12px;font-weight:600}
+.seg button[aria-pressed=true]{background:var(--ac);border-color:var(--ac);color:var(--on)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{min-height:44px;border-radius:22px}
+.chip[aria-pressed=true]{border-color:var(--ac);background:var(--ac);color:var(--on)}
+.hint{color:var(--mu);font-size:14px;margin:6px 0 0}
+.step{display:flex;align-items:center;gap:14px}
+.step button{width:48px;height:48px;border-radius:10px;border:2px solid var(--ln);background:var(--sf);font-size:24px;font-weight:600}
+.step output{font:700 34px "Barlow Condensed",sans-serif;min-width:40px;text-align:center}
+.go{width:100%;min-height:54px;margin-top:26px;border:0;border-radius:12px;background:var(--ac);color:var(--on);font:700 22px "Barlow Condensed",sans-serif;letter-spacing:.02em}
+.top{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.cnt{color:var(--mu);font-weight:600}
+details{background:var(--sf);border:1px solid var(--ln);border-left:6px solid var(--ac);border-radius:10px;margin-bottom:10px}
+summary{list-style:none;display:flex;justify-content:space-between;gap:12px;align-items:center;padding:14px;min-height:56px;cursor:pointer}
+summary::-webkit-details-marker{display:none}
+.nm{font-weight:600}
+.sr{font:700 20px "Barlow Condensed",sans-serif;color:var(--ac);white-space:nowrap}
+.bd{padding:0 14px 14px}
+.bd p{margin:0 0 10px;max-width:64ch}
+.gr{font-size:14px;color:var(--mu)}
+.dn{min-height:44px;border:2px solid var(--ac);background:none;border-radius:8px;padding:6px 14px;font-weight:600}
+details.ok{opacity:.6}details.ok .nm{text-decoration:line-through}
+details.ok .dn{background:var(--ac);color:var(--on)}
+.rest{display:flex;align-items:center;gap:12px;margin-top:14px}
+.rest button{min-height:48px;border:2px solid var(--ln);background:var(--sf);border-radius:10px;padding:8px 16px;font-weight:600}
+.rest span{font:700 28px "Barlow Condensed",sans-serif}
+.again{width:100%;min-height:48px;margin-top:14px;border:2px solid var(--ln);background:none;border-radius:10px;font-weight:600}
+.tm{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.tm.r{grid-template-columns:repeat(3,1fr)}
+.tm button{min-height:48px;border:2px solid var(--ln);background:var(--sf);border-radius:10px;font-weight:600}
+.tm button[aria-pressed=true]{background:var(--ac);border-color:var(--ac);color:var(--on)}
+.tip{background:var(--sf);border:1px solid var(--ln);border-radius:10px;padding:12px 14px;margin:0 0 14px;font-size:15px}
+.tip b{display:block;margin-bottom:4px}
+.ld{display:block;margin:0 0 10px}.ld input{width:100%;min-height:44px;border:2px solid var(--ln);background:var(--bg);color:var(--ink);border-radius:8px;padding:6px 10px;font:inherit;margin-top:4px}
+.wk{display:grid;gap:10px;margin:8px 0 0}.rw{display:flex;justify-content:space-between;font-size:15px}
+.bar{height:8px;background:var(--ln);border-radius:4px;overflow:hidden;margin-top:3px}.bar i{display:block;height:100%;background:var(--ac)}
+#gv{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;justify-content:space-between;padding:calc(16px + env(safe-area-inset-top,0px)) 20px calc(16px + env(safe-area-inset-bottom,0px));background:var(--bg);color:var(--ink);text-align:center}
+#gv.work{background:var(--ac);color:var(--on)}
+.gt{display:flex;justify-content:space-between;align-items:center;font-weight:600;font-size:18px}
+.gt button{min-height:44px;padding:6px 16px;border:2px solid currentColor;background:none;border-radius:10px;font-weight:600}
+.gm{display:flex;flex-direction:column;align-items:center;gap:6px}
+.gn{font:700 clamp(36px,10vw,64px)/1.05 "Barlow Condensed",sans-serif}
+.gc{font:700 clamp(120px,40vw,220px)/1 "Barlow Condensed",sans-serif}
+.gs{font-size:22px;font-weight:600}
+.gd{font-size:18px;max-width:34ch;margin:8px auto 0;min-height:3em}
+.gb{height:8px;background:rgba(127,127,127,.35);border-radius:4px;overflow:hidden}.gb i{display:block;height:100%;background:currentColor;width:0}
+#gz{display:none;font-weight:600}.pz #gz{display:block}.pz .gc{opacity:.35}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<h1>Entrena en casa</h1>
+<p class="lead">Elige material, músculos, tiempo y cuántos ejercicios quieres. La rutina sale al momento.</p>
+
+<div class="lbl">Material</div>
+<div class="seg"><button id="bs" aria-pressed="true">Sin material</button><button id="bm" aria-pressed="false">Con mancuernas</button></div>
+
+<div class="lbl">Grupos musculares</div>
+<div class="chips" id="chips"></div>
+<p class="hint">Sin elegir ninguno, se usan todos.</p>
+
+<div class="lbl">Número de ejercicios</div>
+<div class="step"><button id="mn" aria-label="Quitar un ejercicio">−</button><output id="n">6</output><button id="pl" aria-label="Añadir un ejercicio">+</button></div>
+
+<div class="lbl">Tiempo disponible</div>
+<div class="tm" id="tms"></div>
+<div class="lbl">Descanso entre series</div>
+<div class="tm r" id="rts"></div>
+<p class="hint">Con más de 60 s se rinde algo mejor; pasado 90 s, la diferencia ya no se nota.</p>
+<button class="go" id="go">Crear rutina</button>
+
+<section id="out" hidden>
+<div class="top"><h2>Tu rutina</h2><span class="cnt" id="cnt"></span></div>
+<div class="tip"><b>Cómo hacer la rutina</b>Termina cada serie con 1 a 3 repeticiones en reserva: no hace falta llegar al fallo. Cuando completes todas las series con holgura, sube peso o dificultad.</div>
+<p class="hint" id="note"></p>
+<button class="go" id="gh" style="margin:0 0 14px">Empezar sin tocar la pantalla</button>
+<div id="list"></div>
+<div class="rest"><button id="rb">Descansar 90 s</button><span id="rt"></span></div>
+<button class="again" id="again">Mezclar otra rutina</button>
+<h2>Tu semana</h2><p class="hint">Meta: al menos 10 series por grupo y entrenar cada grupo 2 días por semana. Se reinicia cada lunes.</p><div class="wk" id="wk"></div>
+<details style="margin-top:16px"><summary><span class="nm">¿En qué se basan estos consejos?</span></summary><div class="bd"><p>Esfuerzo: llegar al fallo no rinde más que parar con 1 a 3 repeticiones en reserva (metaanálisis de Refalo y cols., Sports Medicine, 2023).</p><p>Descanso: más de 60 s da una ventaja pequeña y pasado 90 s no se aprecian diferencias (Singer y cols., 2024).</p><p>Frecuencia: entrenar cada grupo 2 veces por semana supera a 1 (Schoenfeld y cols., 2016).</p><p>Volumen: al menos 10 series semanales por grupo (revisión paraguas de metaanálisis).</p><p class="gr">Son pautas generales para adultos sanos. Si tienes dolor o una lesión, consulta a un profesional.</p></div></details>
+</section>
+</main>
+<div id="gv" hidden role="dialog" aria-label="Rutina guiada"><div class="gt"><span id="gp"></span><button id="gx">Salir</button></div><div class="gm"><div class="gn" id="gn"></div><div class="gc" id="gc"></div><div class="gs" id="gs"></div><p class="gd" id="gd"></p><div id="gz">En pausa: toca para seguir</div></div><div class="gb"><i id="gi"></i></div></div>
+<script>
+const G={Pe:'Pecho',Es:'Espalda',Pi:'Piernas',Gl:'Glúteos',Ho:'Hombros',Br:'Brazos',Co:'Core'};
+const D={s:`Pe|Flexiones clásicas|3×10|Manos bajo los hombros y cuerpo en línea recta. Baja el pecho casi hasta el suelo y empuja sin hundir la cadera.
+Pe|Flexiones con manos juntas|3×8|Junta las manos bajo el pecho formando un rombo. Baja con los codos pegados al cuerpo; trabaja más el tríceps.
+Pe|Flexiones inclinadas|3×12|Apoya las manos en una silla o el sofá y mantén el cuerpo recto. Es la versión más fácil para empezar.
+Pe|Flexiones con pies elevados|3×8|Pon los pies sobre una silla y las manos en el suelo. Baja con control; carga más la parte alta del pecho.
+Pe|Flexiones con pausa|3×6|Haz una flexión clásica y aguanta 2 segundos abajo, con el pecho cerca del suelo. Sube sin rebotar.
+Es|Superman|3×12|Tumbado boca abajo, levanta a la vez brazos y piernas. Aguanta 2 segundos arriba sin forzar el cuello.
+Es|Remo invertido bajo una mesa|3×8|Túmbate bajo una mesa firme, agárrala y lleva el pecho al borde con el cuerpo recto. Comprueba que aguante tu peso.
+Es|Nado en el suelo|3×20 s|Boca abajo, eleva brazos y piernas y alterna brazo y pierna contrarios como si nadaras, con movimientos cortos.
+Es|Buenos días sin peso|3×12|De pie, manos tras la nuca y rodillas algo flexionadas. Inclina el torso con la espalda recta y sube apretando glúteos.
+Pi|Sentadillas|3×15|Pies al ancho de hombros. Lleva la cadera atrás y abajo con las rodillas hacia fuera y los talones apoyados; sube empujando el suelo.
+Pi|Zancadas alternas|3×10 por pierna|Da un paso largo al frente y baja hasta formar unos 90° en ambas rodillas. Empuja con el talón delantero para volver.
+Pi|Sentadilla búlgara|3×8 por pierna|Apoya el empeine de un pie en una silla detrás de ti y baja con la pierna de delante, con el torso erguido.
+Pi|Sentadilla con salto|3×10|Baja en sentadilla y salta con fuerza. Aterriza suave con las rodillas flexionadas. Evítala si te duelen las rodillas.
+Pi|Sentadilla isométrica en pared|3×30 s|Apoya la espalda en la pared y baja hasta que los muslos queden paralelos al suelo. Aguanta sin moverte.
+Pi|Elevación de talones|3×20|De pie, sube sobre las puntas de los pies y baja despacio. Apóyate en una pared si necesitas equilibrio.
+Gl|Puente de glúteos|3×15|Boca arriba con las rodillas flexionadas, sube la cadera apretando glúteos hasta alinear hombros, cadera y rodillas.
+Gl|Puente a una pierna|3×10 por pierna|Como el puente de glúteos, con una pierna estirada en el aire. Sube sin que se incline la cadera.
+Gl|Patada de glúteo|3×12 por pierna|A cuatro apoyos, empuja un talón hacia el techo con la rodilla doblada, sin arquear la espalda baja.
+Gl|Hip thrust en el sofá|3×12|Apoya la parte alta de la espalda en el sofá y sube la cadera empujando con los talones. Aprieta los glúteos arriba.
+Ho|Flexiones en pica|3×8|Forma una V invertida con la cadera alta y baja la cabeza entre las manos. Trabaja sobre todo los hombros.
+Ho|Plancha con toque de hombro|3×10 por lado|En plancha alta, toca el hombro contrario con una mano sin girar la cadera. Separa un poco los pies.
+Ho|Círculos de brazos|3×20|De pie, brazos extendidos a los lados. Haz círculos pequeños hacia delante y luego hacia atrás, sin encoger los hombros.
+Br|Fondos de tríceps en silla|3×10|Manos en el borde de una silla estable y talones en el suelo. Baja flexionando los codos hacia atrás y sube estirándolos.
+Br|Flexiones de tríceps|3×8|Flexión con las manos algo más juntas y los codos pegados a las costillas. Apoya las rodillas si necesitas más facilidad.
+Br|Curl de bíceps con toalla|3×10|Pisa una toalla con un pie, agarra los extremos y tira hacia arriba con el codo pegado, oponiendo resistencia con la pierna.
+Co|Plancha|3×30 s|Apoyado en antebrazos y puntas, cuerpo recto de cabeza a talones. Aprieta abdomen y glúteos sin dejar caer la cadera.
+Co|Plancha lateral|3×20 s por lado|De lado, apoyado en un antebrazo, eleva la cadera hasta formar una línea recta y aguanta sin que se hunda.
+Co|Crunch abdominal|3×15|Tumbado con las rodillas flexionadas, levanta los hombros contrayendo el abdomen. No tires del cuello con las manos.
+Co|Escaladores|3×20|En plancha alta, lleva las rodillas al pecho de forma alterna a buen ritmo, con la cadera baja y estable.
+Co|Bicho muerto|3×10 por lado|Boca arriba, brazos al techo y rodillas a 90°. Baja a la vez un brazo y la pierna contraria sin despegar la zona lumbar.`,
+m:`Pe|Press de pecho en el suelo|3×10|Tumbado con una mancuerna en cada mano, empuja hacia el techo y baja hasta que los codos toquen el suelo.
+Pe|Aperturas en el suelo|3×12|Con los codos algo flexionados, abre los brazos a los lados hasta rozar el suelo y ciérralos juntando el pecho.
+Pe|Pull-over con mancuerna|3×10|Tumbado, sujeta una mancuerna con ambas manos y llévala por detrás de la cabeza con los brazos casi estirados; vuelve al pecho.
+Pe|Press inclinado en el sofá|3×10|Con la espalda apoyada en un respaldo inclinado, empuja las mancuernas hacia arriba y baja con control.
+Pe|Flexiones sobre mancuernas|3×8|Con las manos sobre dos mancuernas firmes, haz flexiones con más recorrido y las muñecas rectas.
+Es|Remo a una mano|3×10 por lado|Apoya una mano y una rodilla en el sofá y tira de la mancuerna hacia la cadera con el codo pegado al cuerpo.
+Es|Remo inclinado a dos manos|3×10|Inclina el torso con la espalda recta y lleva las mancuernas al abdomen juntando los omóplatos.
+Es|Remo renegado|3×8 por lado|En plancha con las manos sobre las mancuernas, sube una hacia la cadera sin girar el torso. Separa los pies.
+Es|Encogimientos de trapecio|3×15|De pie con una mancuerna en cada mano, sube los hombros hacia las orejas, aguanta un segundo y baja despacio.
+Pi|Sentadilla goblet|3×12|Sujeta una mancuerna contra el pecho y haz una sentadilla profunda con el torso erguido y los codos entre las rodillas.
+Pi|Zancadas con mancuernas|3×10 por pierna|Con una mancuerna en cada mano, da un paso al frente y baja hasta 90° en ambas rodillas; empuja para volver.
+Pi|Sentadilla búlgara con mancuernas|3×8 por pierna|Pie de atrás en una silla y mancuernas a los lados. Baja con la pierna delantera manteniendo el torso recto.
+Pi|Peso muerto rumano|3×10|Con las mancuernas frente a los muslos, lleva la cadera atrás con la espalda recta hasta notar el estiramiento y sube.
+Pi|Zancada lateral|3×8 por lado|Da un paso largo a un lado, flexiona esa rodilla y deja la otra pierna estirada. Sujeta una mancuerna al pecho.
+Pi|Elevación de talones con mancuernas|3×15|De pie con una mancuerna en cada mano, sube sobre las puntas, aguanta un segundo y baja lento.
+Gl|Puente de glúteos con mancuerna|3×12|Tumbado, coloca una mancuerna sobre la cadera y sube empujando con los talones; aprieta los glúteos arriba.
+Gl|Hip thrust con mancuerna|3×10|Con la espalda alta en el sofá y la mancuerna en la cadera, sube hasta alinear tronco y muslos y baja controlando.
+Gl|Sentadilla sumo|3×12|Pies muy abiertos y puntas hacia fuera, con una mancuerna colgando entre las piernas. Baja recto y sube apretando glúteos.
+Gl|Peso muerto a una pierna|3×8 por pierna|Sobre una pierna, inclina el torso llevando la mancuerna al suelo y la otra pierna atrás. Sube con el glúteo.
+Ho|Press de hombros|3×10|De pie o sentado, empuja las mancuernas desde los hombros hasta estirar los brazos sin arquear la espalda.
+Ho|Elevaciones laterales|3×12|Con los codos algo flexionados, sube las mancuernas a los lados hasta la altura de los hombros y baja despacio.
+Ho|Pájaros|3×12|Con el torso inclinado hacia delante, abre los brazos a los lados juntando los omóplatos. Usa poco peso.
+Br|Curl de bíceps|3×12|De pie con los codos pegados al cuerpo, sube las mancuernas hasta los hombros y baja sin balancear el torso.
+Br|Curl martillo|3×12|Agarre con las palmas mirándose. Sube las mancuernas con el codo fijo; trabaja bíceps y antebrazo.
+Br|Extensión de tríceps sobre la cabeza|3×10|Sujeta una mancuerna con las dos manos tras la cabeza y estira los brazos hacia arriba sin abrir los codos.
+Co|Giro ruso|3×20|Sentado con el torso algo inclinado, gira llevando la mancuerna de un lado al otro. Pies apoyados o elevados.
+Co|Leñador|3×10 por lado|Con una mancuerna en ambas manos, llévala desde una cadera hasta por encima del hombro contrario, girando el tronco.
+Co|Crunch con mancuerna|3×12|Tumbado, sujeta la mancuerna sobre el pecho y levanta los hombros contrayendo el abdomen, sin tirar del cuello.
+Co|Paseo del granjero|3×30 s|Camina erguido con una mancuerna en cada mano y los hombros atrás. Trabaja el agarre y el tronco.
+Co|Bicho muerto con mancuerna|3×10 por lado|Boca arriba, mancuerna con ambas manos hacia el techo. Baja brazo y pierna contrarios sin despegar la zona lumbar.`};
+for(const k in D)D[k]=D[k].split('\n').map(l=>l.split('|'));
+let mat='s',n=6,T=30,R=90,sel=new Set(),tm=null,st=load(),plan=null;
+function wk(){const d=new Date();d.setDate(d.getDate()-(d.getDay()+6)%7);return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()}
+function load(){let s={};try{s=JSON.parse(localStorage.getItem('ec'))||{}}catch(e){}if(s.w!==wk()){s.w=wk();s.v={}}s.v=s.v||{};s.l=s.l||{};return s}
+function save(){try{localStorage.setItem('ec',JSON.stringify(st))}catch(e){}}
+function wkr(){$('wk').innerHTML=Object.keys(G).map(g=>{const v=st.v[g]||0;return '<div><div class="rw"><span>'+G[g]+'</span><span>'+v+' / 10 series</span></div><div class="bar"><i style="width:'+Math.min(100,v*10)+'%"></i></div></div>'}).join('')}
+const $=i=>document.getElementById(i);
+const chips=$('chips');
+for(const c in G){const b=document.createElement('button');b.className='chip';b.textContent=G[c];b.setAttribute('aria-pressed','false');
+b.onclick=()=>{sel.has(c)?sel.delete(c):sel.add(c);b.setAttribute('aria-pressed',sel.has(c))};chips.appendChild(b)}
+function setMat(k){mat=k;document.body.classList.toggle('m',k=='m');$('bs').setAttribute('aria-pressed',k=='s');$('bm').setAttribute('aria-pressed',k=='m')}
+$('bs').onclick=()=>setMat('s');$('bm').onclick=()=>setMat('m');
+$('mn').onclick=()=>{n=Math.max(1,n-1);$('n').textContent=n};
+$('pl').onclick=()=>{n=Math.min(12,n+1);$('n').textContent=n};
+function count(){const t=document.querySelectorAll('#list details').length,d=document.querySelectorAll('#list details.ok').length;$('cnt').textContent=d+' de '+t+' hechos'}
+function go(){
+const by={};D[mat].filter(e=>!sel.size||sel.has(e[0])).forEach(e=>(by[e[0]]=by[e[0]]||[]).push(e));
+const gs=Object.keys(by).sort(()=>Math.random()-.5);gs.forEach(g=>by[g].sort(()=>Math.random()-.5));
+const r=[];for(let i=0;r.length<n&&gs.some(g=>by[g][i]);i++)gs.forEach(g=>{if(by[g][i]&&r.length<n)r.push(by[g][i])});
+const aw=r.reduce((a,e)=>a+wd(e),0)/(r.length||1),tot=Math.floor((T*60-15)/(aw+R)),sp=Math.max(1,Math.min(5,Math.floor(tot/(r.length||1))));plan={r,sp};
+$('note').textContent=(r.length<n?'Con esa selección solo hay '+r.length+' ejercicios. ':'')+(tot<2*r.length?'Con ese tiempo salen pocas series: sube el tiempo o quita ejercicios. ':'')+'Duración estimada: '+Math.round((15+r.reduce((a,e)=>a+sp*(wd(e)+R),0)-R)/60)+' min.';
+const L=$('list');L.textContent='';
+r.forEach(e=>{const d=document.createElement('details');
+d.innerHTML='<summary><span class="nm"></span><span class="sr"></span></summary><div class="bd"><p></p><p class="gr"></p><label class="ld">Carga de hoy (kg o variante)<input type="text" maxlength="30" placeholder="Ej.: 8 kg"></label><button class="dn">Marcar hecho</button></div>';
+d.querySelector('.nm').textContent=e[1];d.querySelector('.sr').textContent=e[2].replace(/^\d+/,sp);
+d.querySelectorAll('p')[0].textContent=e[3];d.querySelector('.gr').textContent='Grupo: '+G[e[0]];
+const inp=d.querySelector('input');inp.value=st.l[e[1]]||'';inp.oninput=()=>{st.l[e[1]]=inp.value;save()};
+const b=d.querySelector('.dn');b.onclick=()=>{d.classList.toggle('ok');const ok=d.classList.contains('ok');b.textContent=ok?'Hecho':'Marcar hecho';st.v[e[0]]=Math.max(0,(st.v[e[0]]||0)+(ok?sp:-sp));save();count();wkr()};
+L.appendChild(d)});
+$('out').hidden=false;count();wkr();$('out').scrollIntoView({behavior:'smooth'})}
+function seg(id,vals,cur,fn,suf){const c=$(id);vals.forEach(v=>{const b=document.createElement('button');b.textContent=v+suf;b.setAttribute('aria-pressed',v==cur);b.onclick=()=>{fn(v);[...c.children].forEach(x=>x.setAttribute('aria-pressed',x===b))};c.appendChild(b)})}
+seg('tms',[20,30,45,60],T,v=>{T=v},' min');seg('rts',[60,90,120],R,v=>{R=v;$('rb').textContent='Descansar '+R+' s'},' s');
+$('go').onclick=go;$('again').onclick=go;
+$('rb').onclick=()=>{clearInterval(tm);let s=R;$('rt').textContent=s+' s';
+tm=setInterval(()=>{s--;if(s<=0){clearInterval(tm);$('rt').textContent='¡Listo!';try{navigator.vibrate(300)}catch(e){}}else $('rt').textContent=s+' s'},1000)};
+let S=[],si=0,left=0,gI=null,paused=false,wl=null,ac;
+function say(t){try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='es-ES';speechSynthesis.speak(u)}catch(e){}}
+function beep(f,d){try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=f;g.gain.value=.2;o.connect(g);g.connect(ac.destination);o.start();o.stop(ac.currentTime+d)}catch(e){}}
+function wd(e){const m=e[2].match(/×(\d+) s/),pl=/por (lado|pierna)/.test(e[2]);if(m)return pl?2*m[1]:+m[1];return Math.max(15,3*(+e[2].match(/×(\d+)/)[1])*(pl?2:1))}
+function gBuild(){S=[{k:'prep',dur:15,i:0,s:1}];const r=plan.r,sp=plan.sp;
+r.forEach((e,i)=>{const pl=/por (lado|pierna)/.test(e[2]),d=wd(e);
+for(let s=1;s<=sp;s++){S.push({k:'work',dur:d,i,s,half:pl});if(!(i==r.length-1&&s==sp))S.push({k:'rest',dur:R,i:s<sp?i:i+1,s:s<sp?s+1:1,ob:s==sp})}})}
+function gShow(){const s=S[si],e=plan.r[s.i],g=$('gv');g.className=s.k;
+$('gp').textContent=s.k=='work'?'Ejercicio '+(s.i+1)+' de '+plan.r.length:s.k=='rest'?'Descanso':'Prepárate';
+$('gn').textContent=e[1];
+$('gs').textContent=s.k=='rest'&&s.ob?'Siguiente ejercicio':(s.k=='rest'?'Siguiente: ':'')+'Serie '+s.s+' de '+plan.sp;
+$('gd').textContent=s.k=='work'?'':e[3];
+$('gi').style.width=(100*si/S.length)+'%';
+left=s.dur;$('gc').textContent=left;
+say(s.k=='work'?'¡Ya! '+e[1]:s.k=='rest'?'Descansa.'+(s.ob?' Siguiente: '+e[1]:''):'Prepárate. '+e[1]);
+beep(s.k=='work'?880:440,.25)}
+function gTick(){if(paused)return;left--;const s=S[si];
+if(left>0){$('gc').textContent=left;if(left<=3)beep(660,.12);if(s.half&&left==Math.floor(s.dur/2))say('Cambia de lado');return}
+if(s.k=='work'&&s.s==plan.sp){const d=document.querySelectorAll('#list details')[s.i];if(d&&!d.classList.contains('ok'))d.querySelector('.dn').click()}
+si++;if(si>=S.length)return gFin();gShow()}
+function gFin(){clearInterval(gI);const g=$('gv');g.className='rest';$('gp').textContent='Hecho';$('gn').textContent='Rutina completada';$('gc').textContent='✓';$('gs').textContent='Buen trabajo';$('gd').textContent='';$('gi').style.width='100%';say('Rutina completada. Buen trabajo');beep(880,.4)}
+function gStop(){clearInterval(gI);try{speechSynthesis.cancel()}catch(e){}try{wl&&wl.release()}catch(e){}$('gv').hidden=true}
+$('gh').onclick=async()=>{if(!plan||!plan.r.length)return;gBuild();si=0;paused=false;$('gv').classList.remove('pz');$('gv').hidden=false;try{wl=await navigator.wakeLock.request('screen')}catch(e){}gShow();clearInterval(gI);gI=setInterval(gTick,1000)};
+$('gx').onclick=e=>{e.stopPropagation();gStop()};
+$('gv').onclick=()=>{if(si>=S.length)return;paused=!paused;$('gv').classList.toggle('pz',paused)};
+</script>
+</body>
+</html>
