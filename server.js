@@ -279,115 +279,182 @@ app.post('/api/logs', auth, wrap(async (req, res) => {
   }
 }));
 
+// ---------- Estimación de 1RM (fórmula de Epley) ----------
+// 1RM = peso × (1 + reps / 30). Con 1 repetición el 1RM es el propio peso.
+// Solo se estima con series de hasta 12 repeticiones (más allá pierde fiabilidad)
+// y con peso mayor que 0 (los ejercicios con peso corporal no tienen 1RM).
+const MAX_REPS_1RM = 12;
+const epley = (weight, reps) =>
+  weight > 0 && reps >= 1 && reps <= MAX_REPS_1RM ? (reps === 1 ? weight : weight * (1 + reps / 30)) : null;
+const round1 = (n) => Math.round(n * 10) / 10;
 
- // ---------- Mis récords ----------
+// SQL equivalente a epley() para el cálculo de récords en el historial
+const EPLEY_SQL = `CASE WHEN s.weight_kg > 0 AND s.reps BETWEEN 1 AND ${MAX_REPS_1RM}
+  THEN (CASE WHEN s.reps = 1 THEN s.weight_kg ELSE s.weight_kg * (1 + s.reps / 30.0) END) END`;
+
+// ---------- Mis récords ----------
 app.get('/api/records', auth, wrap(async (req, res) => {
   const { rows } = await pool.query(
-    `SELECT
-       e.id AS exercise_id,
-       e.name,
-       e.muscle_group,
-       l.id AS log_id,
-       l.performed_at,
-       s.reps,
-       s.weight_kg::float AS weight
+    `SELECT e.id AS exercise_id, e.name, e.muscle_group,
+            l.id AS log_id, l.performed_at, s.reps, s.weight_kg::float AS weight
      FROM workout_logs l
      JOIN exercises e ON e.id = l.exercise_id
      JOIN log_sets s ON s.log_id = l.id
      WHERE l.user_id = $1
-     ORDER BY l.performed_at DESC`,
+     ORDER BY l.performed_at ASC, l.id ASC, s.set_number ASC`,
     [req.user.id]
   );
 
-  const records = new Map();
-
+  const byEx = new Map();
   for (const row of rows) {
-    if (!records.has(row.exercise_id)) {
-      records.set(row.exercise_id, {
+    let ex = byEx.get(row.exercise_id);
+    if (!ex) {
+      ex = {
         exercise_id: row.exercise_id,
         name: row.name,
         muscle_group: row.muscle_group,
-        maxWeight: 0,
-        maxWeightDate: null,
-        repsByWeight: new Map(),
         sessions: new Map(),
-        maxVolume: 0,
-        maxVolumeDate: null
-      });
+        repsByWeight: new Map(),
+        weightByReps: new Map(),
+        maxWeight: 0, maxWeightDate: null,
+        maxReps: 0, maxRepsDate: null,
+      };
+      byEx.set(row.exercise_id, ex);
     }
-
-    const record = records.get(row.exercise_id);
     const weight = Number(row.weight);
     const reps = Number(row.reps);
     const date = row.performed_at;
 
-    // Récord de peso máximo.
-    if (weight > record.maxWeight) {
-      record.maxWeight = weight;
-      record.maxWeightDate = date;
+    let ses = ex.sessions.get(row.log_id);
+    if (!ses) {
+      ses = { date, volume: 0, maxWeight: 0, e1rm: null, topSet: null, sets: 0, reps: 0 };
+      ex.sessions.set(row.log_id, ses);
+    }
+    ses.sets += 1;
+    ses.reps += reps;
+    ses.volume += weight * reps;
+    if (weight > ses.maxWeight) ses.maxWeight = weight;
+    const est = epley(weight, reps);
+    if (est !== null && (ses.e1rm === null || est > ses.e1rm)) {
+      ses.e1rm = est;
+      ses.topSet = { weight, reps };
     }
 
-    // Récord de repeticiones para cada peso.
-    const key = weight.toFixed(2);
-    const previousReps = record.repsByWeight.get(key);
+    // Peso máximo (la primera vez que se alcanza)
+    if (weight > ex.maxWeight) { ex.maxWeight = weight; ex.maxWeightDate = date; }
+    // Máximas repeticiones en una serie
+    if (reps > ex.maxReps) { ex.maxReps = reps; ex.maxRepsDate = date; }
+    // Máximas repeticiones para cada peso
+    const wk = weight.toFixed(2);
+    const prev = ex.repsByWeight.get(wk);
+    if (!prev || reps > prev.reps) ex.repsByWeight.set(wk, { weight, reps, date });
+    // Peso máximo para cada número de repeticiones
+    const prevW = ex.weightByReps.get(reps);
+    if (!prevW || weight > prevW.weight) ex.weightByReps.set(reps, { reps, weight, date });
+  }
 
-    if (!previousReps || reps > previousReps.reps) {
-      record.repsByWeight.set(key, {
-        weight,
-        reps,
-        date
-      });
+  const result = [...byEx.values()].map((ex) => {
+    const sessions = [...ex.sessions.values()].map((s) => ({
+      date: s.date,
+      volume: Math.round(s.volume * 100) / 100,
+      maxWeight: s.maxWeight,
+      e1rm: s.e1rm === null ? null : round1(s.e1rm),
+      topSet: s.topSet,
+      sets: s.sets,
+      totalReps: s.reps,
+    }));
+
+    // Mejor 1RM estimado y fechas en las que se batió el récord de 1RM
+    let best = null, bestDate = null, bestSet = null, firstE1rm = null;
+    const prDates = [];
+    for (const s of sessions) {
+      if (s.e1rm === null) continue;
+      if (firstE1rm === null) firstE1rm = s.e1rm;
+      if (best === null) { best = s.e1rm; bestDate = s.date; bestSet = s.topSet; continue; }
+      if (s.e1rm > best) { best = s.e1rm; bestDate = s.date; bestSet = s.topSet; prDates.push(s.date); }
     }
 
-    // Volumen total de cada sesión.
-    const session = record.sessions.get(row.log_id) || {
-      volume: 0,
-      date
+    let maxVolume = 0, maxVolumeDate = null;
+    for (const s of sessions) if (s.volume > maxVolume) { maxVolume = s.volume; maxVolumeDate = s.date; }
+
+    return {
+      exercise_id: ex.exercise_id,
+      name: ex.name,
+      muscle_group: ex.muscle_group,
+      e1rm: best, e1rmDate: bestDate, e1rmSet: bestSet, firstE1rm,
+      maxWeight: ex.maxWeight, maxWeightDate: ex.maxWeightDate,
+      maxReps: ex.maxReps, maxRepsDate: ex.maxRepsDate,
+      maxVolume, maxVolumeDate,
+      repsByWeight: [...ex.repsByWeight.values()].sort((a, b) => a.weight - b.weight),
+      weightByReps: [...ex.weightByReps.values()].sort((a, b) => a.reps - b.reps),
+      prDates,
+      sessions,
+      lastDate: sessions.length ? sessions[sessions.length - 1].date : null,
     };
-
-    session.volume += weight * reps;
-    record.sessions.set(row.log_id, session);
-  }
-
-  // Buscar la sesión con mayor volumen de cada ejercicio.
-  for (const record of records.values()) {
-    for (const session of record.sessions.values()) {
-      if (session.volume > record.maxVolume) {
-        record.maxVolume = session.volume;
-        record.maxVolumeDate = session.date;
-      }
-    }
-  }
-
-  const result = [...records.values()].map((record) => ({
-    exercise_id: record.exercise_id,
-    name: record.name,
-    muscle_group: record.muscle_group,
-    maxWeight: record.maxWeight,
-    maxWeightDate: record.maxWeightDate,
-    repsByWeight: [...record.repsByWeight.values()]
-      .sort((a, b) => a.weight - b.weight),
-    maxVolume: Math.round(record.maxVolume * 100) / 100,
-    maxVolumeDate: record.maxVolumeDate
-  }));
+  });
 
   res.json(result);
 }));
 
-// Historial general (últimos 60 registros)
+// Historial paginado, con búsqueda y filtros. Marca los registros que fueron récord de 1RM.
 app.get('/api/history', auth, wrap(async (req, res) => {
+  const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 40, 1), 100);
+  const offset = Math.max(parseInt(req.query.offset, 10) || 0, 0);
+  const q = String(req.query.q || '').trim().slice(0, 60);
+  const group = String(req.query.group || '').trim();
+  const onlyPr = req.query.pr === '1';
+  const pattern = q ? `%${q.replace(/[\\%_]/g, '\\$&')}%` : null;
+
   const { rows } = await pool.query(
-    `SELECT l.id, l.performed_at, e.name, e.muscle_group,
-            json_agg(json_build_object('reps', s.reps, 'weight', s.weight_kg::float) ORDER BY s.set_number) AS sets
+    `WITH per_log AS (
+       SELECT l.id, l.exercise_id, l.performed_at,
+              SUM(s.reps * s.weight_kg)::float AS volume,
+              MAX(${EPLEY_SQL})::float AS e1rm,
+              json_agg(json_build_object('reps', s.reps, 'weight', s.weight_kg::float) ORDER BY s.set_number) AS sets
+       FROM workout_logs l JOIN log_sets s ON s.log_id = l.id
+       WHERE l.user_id = $1
+       GROUP BY l.id
+     ), ranked AS (
+       SELECT p.*,
+              MAX(p.e1rm) OVER (PARTITION BY p.exercise_id ORDER BY p.performed_at, p.id
+                                ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING) AS prev_e1rm
+       FROM per_log p
+     )
+     SELECT r.id, r.performed_at, r.exercise_id, e.name, e.muscle_group,
+            r.sets, r.volume, r.e1rm,
+            (r.e1rm IS NOT NULL AND r.prev_e1rm IS NOT NULL AND r.e1rm > r.prev_e1rm + 0.0001) AS is_pr
+     FROM ranked r JOIN exercises e ON e.id = r.exercise_id
+     WHERE ($2::text IS NULL OR e.name ILIKE $2)
+       AND ($3::text = '' OR e.muscle_group = $3)
+       AND (NOT $4::boolean OR (r.e1rm IS NOT NULL AND r.prev_e1rm IS NOT NULL AND r.e1rm > r.prev_e1rm + 0.0001))
+     ORDER BY r.performed_at DESC, r.id DESC
+     LIMIT $5 OFFSET $6`,
+    [req.user.id, pattern, group, onlyPr, limit + 1, offset]
+  );
+
+  const hasMore = rows.length > limit;
+  const items = rows.slice(0, limit).map((r) => ({
+    ...r,
+    e1rm: r.e1rm === null ? null : round1(r.e1rm),
+    volume: Math.round(r.volume * 100) / 100,
+  }));
+  res.json({ items, hasMore });
+}));
+
+// Datos para las gráficas del historial: un registro por ejercicio y sesión (último año)
+app.get('/api/stats', auth, wrap(async (req, res) => {
+  const { rows } = await pool.query(
+    `SELECT l.performed_at AS t, e.muscle_group AS g,
+            COUNT(s.id)::int AS sets, SUM(s.reps * s.weight_kg)::float AS volume
      FROM workout_logs l
      JOIN exercises e ON e.id = l.exercise_id
      JOIN log_sets s ON s.log_id = l.id
-     WHERE l.user_id = $1
-     GROUP BY l.id, e.name, e.muscle_group
-     ORDER BY l.performed_at DESC LIMIT 60`,
+     WHERE l.user_id = $1 AND l.performed_at > now() - interval '400 days'
+     GROUP BY l.id, e.muscle_group
+     ORDER BY l.performed_at ASC`,
     [req.user.id]
   );
-  res.json(rows);
+  res.json({ logs: rows.map((r) => ({ t: r.t, g: r.g, s: r.sets, v: Math.round(r.volume) })) });
 }));
 
 app.delete('/api/logs/:id', auth, wrap(async (req, res) => {
