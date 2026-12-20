@@ -1553,18 +1553,18 @@ async function viewHistory() {
   const prDates = recs ? recs.flatMap((r) => r.prDates) : null;
   const st = histStats(stats.logs, prDates);
 
-  $('#view').innerHTML = `
+      $('#view').innerHTML = `
     <div class="view-head"><h2>Historial</h2><span class="muted">Todo lo que has entrenado</span></div>
-    ${stats.logs.length ? histCharts(st) : ''}
+    <label class="search"><span class="muted">Buscar ejercicio</span>
+      <input id="h-search" type="search" placeholder="Press de banca, remo…"></label>
     <div class="filters">
       <button class="chip all" data-hg="Todos" aria-pressed="true">Todos</button>
       ${GROUPS.map((g) => `<button class="chip" data-hg="${g}" aria-pressed="false">${plate(g)}${g}</button>`).join('')}
       <button class="chip all" data-hpr aria-pressed="false">🏆 Solo récords</button>
     </div>
-    <label class="search"><span class="muted">Buscar ejercicio</span>
-      <input id="h-search" type="search" placeholder="Press de banca, remo…"></label>
     <div id="h-list"></div>
-    <div class="more"><button class="btn" id="h-more" hidden>Ver registros anteriores</button></div>`;
+    <div class="more"><button class="btn" id="h-more" hidden>Ver registros anteriores</button></div>
+    ${stats.logs.length ? histCharts(st) : ''}`;
 
   $('#h-search').addEventListener('input', (e) => {
     hist.q = e.target.value;
