@@ -464,56 +464,7 @@ const nextLoad = (w) => {
   return w + Math.max(step, Math.round((w * 0.03) / step) * step);
 };
 
-// Con RIR: si te sobraban repeticiones se sube antes; si ya ibas al fallo, no tiene sentido subir todavía.
-// (Escala de RIR: Zourdos 2016 / Helms 2016. Las series muy lejos del fallo dan menos hipertrofia: Robinson 2024.)
-function suggestProgression(history, range = [8, 12]) {
-  history = workOnly(history);
-  if (!history.length) return null;
-  const [lo, hi] = range;
-  const top = (h) => Math.max(...h.sets.map((x) => x.weight));
-  const work = (h) => h.sets.filter((x) => x.weight === top(h));
-  const hit = (h) => top(h) > 0 && work(h).every((x) => x.reps >= hi);
-  const last = history[0];
-  const w = top(last);
-  if (!(w > 0)) return null;
-  const r = rirAvg(work(last));
-  const next = nextLoad(w);
-
-  if (hit(last) && history[1] && top(history[1]) === w && hit(history[1])) {
-    return `Llevas 2 sesiones seguidas con ${hi} reps. Sube a ${fmtKg(next)} kg y vuelve a ${lo}-${hi}.`;
-  }
-  if (hit(last)) {
-    if (r !== null && r >= 2) return `Todas las series en ${hi} reps y con margen (RIR ${fmtRir(r)}): sube a ${fmtKg(next)} kg y vuelve a ${lo}-${hi}.`;
-    if (r !== null) return `Llegaste a ${hi} reps, pero casi al fallo (RIR ${fmtRir(r)}). Repite con ${fmtKg(w)} kg y sube cuando te sobren unas 2 reps.`;
-    return `Todas las series en ${hi} reps. Si lo repites con ${fmtKg(w)} kg, la próxima vez toca subir peso.`;
-  }
-  const min = Math.min(...work(last).map((x) => x.reps));
-  if (min < lo) return `Mantén ${fmtKg(w)} kg hasta llegar a ${lo} reps en todas las series.`;
-  if (r !== null && r >= 4) return `Te sobraban unas ${fmtRir(r)} reps (RIR ${fmtRir(r)}): la carga se queda corta. Prueba con ${fmtKg(next)} kg.`;
-  return `Mantén ${fmtKg(w)} kg e intenta ${min + 1} reps en cada serie.${r !== null && r < 1 ? ' Ibas al fallo: no fuerces más.' : ''}`;
-}
-
-// En asistidas el peso es la AYUDA: mejorar es bajarla.
-function suggestAssisted(history, range = [6, 10]) {
-  history = workOnly(history);
-  if (!history.length) return null;
-  const [lo, hi] = range;
-  const a = Math.min(...history[0].sets.map((x) => x.weight));
-  const work = history[0].sets.filter((x) => x.weight === a);
-  const r = rirAvg(work);
-  const next = Math.max(0, a - (a >= 20 ? 5 : 2.5));
-  if (work.every((x) => x.reps >= hi)) {
-    if (r !== null && r < 2) return `Llegaste a ${hi} reps, pero casi al fallo (RIR ${fmtRir(r)}). Repite con ${fmtKg(a)} kg de ayuda y baja cuando te sobren unas 2 reps.`;
-    return `Todas las series en ${hi} reps${r !== null ? ` y con margen (RIR ${fmtRir(r)})` : ''}. Prueba con ${fmtKg(next)} kg de ayuda (menos ayuda = más difícil).`;
-  }
-  if (r !== null && r >= 3 && Math.min(...work.map((x) => x.reps)) >= lo) {
-    return `Te sobraban unas ${fmtRir(r)} reps (RIR ${fmtRir(r)}): prueba con ${fmtKg(next)} kg de ayuda.`;
-  }
-  return `Mantén ${fmtKg(a)} kg de ayuda hasta llegar a ${hi} reps en todas las series.`;
-}
-
 const lastBlock = (history, range, kind = 'reps') => {
-  const tip = kind === 'reps' ? suggestProgression(history, range) : kind === 'assisted' ? suggestAssisted(history, range) : null;
   return (
     (history.length
       ? `<div class="last">${history
@@ -521,7 +472,7 @@ const lastBlock = (history, range, kind = 'reps') => {
           .map((h) => `<div><b>${fmtShort(h.performed_at)}:</b> ${esc(fmtSets(h.sets, kind))}</div>`)
           .join('')}</div>`
       : '<div class="last">Primera vez con este ejercicio. ¡A por ello!</div>') +
-    (tip ? `<div class="last tip">💡 ${esc(tip)}</div>` : '')
+    '<div data-recs></div>'
   );
 };
 
@@ -785,6 +736,7 @@ async function openLogger(ex, routineId = null, targetSets = 0, targetReps = '')
     </div>`;
 
   mountSetEditor($('#dlg-editor', dlg), rows, kind);
+  mountRecs($('[data-recs]', dlg), { history, range: targetReps ? parseRange(targetReps) : undefined, sets: targetSets, kind, rows });
   $('#dlg-close', dlg).onclick = $('#dlg-cancel', dlg).onclick = () => dlg.close();
 
   const ks = $('#dlg-kind', dlg);
@@ -1116,7 +1068,10 @@ async function viewSession() {
       }
     </div>`;
 
-  if (!saved) mountSetEditor($('#s-editor'), s.rows[i], kind);
+  if (!saved) {
+    mountSetEditor($('#s-editor'), s.rows[i], kind);
+    mountRecs($('#view [data-recs]'), { history: s.hist[i], range: parseRange(ex.target_reps), sets: ex.target_sets, kind, rows: s.rows[i] });
+  }
   renderRest();
 
   const next = () => {

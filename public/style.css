@@ -482,3 +482,12 @@ dialog.wide-dlg { width: min(680px, calc(100vw - 20px)); max-height: calc(100vh 
 .today-dh { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .card.live { border-color: var(--accent); margin-bottom: 14px; }
 .card.live .card-head { align-items: center; }
+
+/* Recomendaciones */
+[data-recs] { margin-bottom: 14px; }
+.rec { margin: 8px 0 0; border-left: 4px solid var(--accent); }
+.rec p { margin: 6px 0; }
+.rec-main { font-size: 19px; font-weight: 600; }
+.rec-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.rec .link { margin-left: 12px; }
+.rec ul { margin: 8px 0; padding-left: 18px; }

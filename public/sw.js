@@ -1,11 +1,12 @@
 // Service worker: permite instalar la app y abrirla aunque no haya conexión.
 // Los datos (API) nunca se guardan en caché: siempre van al servidor.
-const CACHE = 'series-v4';
+const CACHE = 'series-v6';
 const SHELL = [
   '/',
   '/index.html',
   '/style.css',
   '/app.js',
+  '/recs.js',
   '/manifest.webmanifest',
   '/icons/icon-192.png',
   '/icons/icon-512.png',
