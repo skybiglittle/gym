@@ -413,3 +413,72 @@ dialog.wide-dlg { width: min(680px, calc(100vw - 20px)); max-height: calc(100vh 
 .more-bars summary { cursor: pointer; color: var(--accent); font-weight: 600; padding: 6px 0; }
 .more-bars[open] summary { margin-bottom: 4px; }
 .more-bars .bar-row { margin-bottom: 6px; }
+
+/* ---------- Novedades: sugerencia, tipos de ejercicio, discos, peso corporal ---------- */
+.last.tip { background: #fff6d9; border: 1px solid #ecd58a; }
+.set-tools { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+.kind-pick { display: block; margin-bottom: 12px; font-size: 14px; font-weight: 500; }
+.kind-pick select { display: block; margin-top: 4px; width: 100%; }
+.c-raw { fill: var(--muted); opacity: .55; }
+.plate-pills { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
+.plate-pill { color: #fff; padding: 8px 12px; border-radius: 999px; font-weight: 600; }
+.range-row { display: flex; gap: 6px; flex-wrap: wrap; margin: 0 0 12px; }
+.bw-more { margin-top: 10px; }
+.bw-more > summary { cursor: pointer; font-weight: 600; padding: 6px 0; }
+.drow .x { flex: none; width: 32px; }
+
+/* ---------- Calentamiento y series por músculo ---------- */
+.set-n.wu { border: 1px solid var(--line); background: var(--surface); border-radius: var(--radius); height: 34px; font-weight: 600; padding: 0; }
+.set-n.wu.on { background: #fff6d9; border-color: #ecd58a; }
+.hint { font-size: 13px; margin: 8px 0 0; }
+.sc.warm { opacity: .6; font-style: italic; }
+.sbars { margin: 6px 0 4px; }
+.sbar { display: grid; grid-template-columns: 96px 1fr 30px; gap: 8px; align-items: center; margin: 8px 0; cursor: pointer; outline-offset: 2px; }
+.sb-name { display: flex; gap: 6px; align-items: center; font-size: 14px; }
+.sb-track { position: relative; height: 14px; background: #e4eaee; border-radius: 7px; overflow: hidden; }
+.sb-zone { position: absolute; top: 0; bottom: 0; background: rgba(46, 139, 87, .25); }
+.sb-fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 7px; }
+.sbar.low .sb-fill { background: #e0a21f; }
+.sbar.ok .sb-fill { background: #2e8b57; }
+.sbar.high .sb-fill { background: #1f5fbf; }
+.sbar b { text-align: right; font-family: "Barlow Condensed", sans-serif; font-size: 20px; }
+
+/* ---------- RIR y subgrupos ---------- */
+.set-grid.rir { grid-template-columns: 28px 1fr 1fr 46px 40px 30px; gap: 6px; }
+.set-grid .rir-in { padding-left: 2px; padding-right: 2px; }
+.sbar.sub { grid-template-columns: 96px 1fr 30px; margin: 3px 0 3px 14px; cursor: pointer; }
+.sbar.sub .sb-name { font-size: 13px; color: var(--muted); padding-left: 6px; }
+.sbar.sub .sb-track { height: 8px; }
+.sbar.sub .sb-fill { background: var(--c); }
+.sbar.sub b { font-size: 16px; }
+.sbar.sub.zero b { color: #b57a00; }
+
+/* ---------- Navegación: barra de abajo y secciones ---------- */
+.view { padding-bottom: 120px; }
+.bottombar {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; display: flex;
+  background: var(--surface); border-top: 1px solid var(--line);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+.nav-b {
+  flex: 1; background: none; border: 0; padding: 8px 4px; font-size: 12px; font-weight: 600; color: var(--muted);
+  display: flex; flex-direction: column; align-items: center; gap: 2px;
+}
+.nav-b .ic { font-size: 20px; line-height: 1; }
+.nav-b[aria-current="page"] { color: var(--ink); box-shadow: inset 0 3px 0 var(--ink); }
+.toast { bottom: 150px; }
+.rest-global { bottom: calc(60px + env(safe-area-inset-bottom, 0px)); }
+.seg-wrap { max-width: 860px; margin: 0 auto; padding: 14px 20px 0; }
+.seg { display: flex; gap: 4px; background: #dfe6ea; border-radius: 10px; padding: 3px; }
+.seg-b { flex: 1; border: 0; background: transparent; border-radius: 8px; padding: 8px 6px; font-weight: 600; color: var(--muted); }
+.seg-b[aria-pressed="true"] { background: var(--surface); color: var(--ink); box-shadow: 0 1px 3px rgba(0, 0, 0, .15); }
+
+/* ---------- Historial básico / avanzado, Hoy ---------- */
+.switch { display: inline-flex; align-items: center; gap: 8px; margin: 0; font-size: 14px; font-weight: 600; cursor: pointer; }
+.switch input { display: inline-block; width: 20px; height: 20px; margin: 0; padding: 0; accent-color: var(--ink); }
+#h-subs { margin-top: -6px; }
+.today-h { font-family: "Barlow Condensed", sans-serif; font-size: 22px; margin: 22px 0 10px; }
+.today-others { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 10px 16px 14px; }
+.today-dh { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.card.live { border-color: var(--accent); margin-bottom: 14px; }
+.card.live .card-head { align-items: center; }
