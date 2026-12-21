@@ -83,3 +83,22 @@ La contraseña mínima es de 4 caracteres (sirve, por ejemplo, `1999`). Una cont
 ## Cambiar ejercicios o rutinas sugeridas
 
 Edita las listas `EXERCISES` y `SUGGESTED` al principio de `db.js`. Al reiniciar el servicio se añadirán los ejercicios nuevos y las rutinas que no existan.
+
+## Novedades (diciembre 2026)
+
+- **Sugerencia de progresión** (doble progresión, ACSM) al abrir un ejercicio de fuerza.
+- **Editar registros** desde el Historial (botón ✎).
+- **Peso corporal** (pestaña "Peso"): se apunta cuando quieras, con gráfica de tendencia de 7 días.
+- **Tipos de ejercicio**: reps y kg, tiempo, cardio (min y km) y asistido (kg de ayuda).
+- **Dominadas asistidas**: carga real = peso corporal − ayuda. Los ejercicios que ya se llamaran "Dominadas asistidas" se marcan solos como asistidos la primera vez que arranca el servidor.
+- **Calculadora de discos** en el editor de series.
+
+La base de datos se actualiza sola al arrancar (columna `exercises.kind` y tabla `body_weight`); no se borra nada.
+- **Series de calentamiento**: toca el número de una serie para marcarla como calentamiento (C). No cuenta en récords, 1RM, volumen, sugerencias ni series por músculo. Las series que ya tenías se consideran de trabajo.
+- **Series por músculo (7 días)** en el Historial, con la zona orientativa de 10-20 series semanales por grupo.
+- **RIR** (repeticiones en reserva): casilla opcional en cada serie de trabajo de fuerza y asistidas (0 = al fallo). Afina la sugerencia de progresión y añade la tarjeta "RIR medio · 30 días" al Historial.
+- **Subgrupos musculares**: Espalda (dorsal, espalda alta), Hombro (deltoides anterior, lateral, posterior) y Piernas (cuádriceps, femoral, glúteo, gemelo). Los ejercicios globales vienen clasificados; los tuyos se clasifican por nombre la primera vez que arranca el servidor y puedes corregirlos en la ventana del ejercicio.
+- **Nueva organización**: barra inferior con *Hoy · Entrenar · Historial · Progreso*. Entrenar reúne Rutinas, Ejercicios y Sugeridas; Progreso reúne Resumen (gráficas), Récords y Cuerpo (peso). El entreno guiado ya no se pierde al cambiar de pestaña.
+- **Historial**: buscador y filtros (grupo y subgrupo) arriba; por defecto solo ejercicios, series y kilos. El interruptor *Datos avanzados* añade récords, 1RM, RIR y la barra de músculos del día.
+- **Hoy**: la rutina que toca (la siguiente a la última que hiciste), entreno en curso, última sesión y resumen de la semana.
+

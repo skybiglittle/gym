@@ -60,6 +60,15 @@ CREATE TABLE IF NOT EXISTS log_sets (
   reps INTEGER NOT NULL,
   weight_kg NUMERIC(6,2) NOT NULL DEFAULT 0
 );
+
+CREATE TABLE IF NOT EXISTS body_weight (
+  id SERIAL PRIMARY KEY,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  day DATE NOT NULL,
+  kg NUMERIC(5,2) NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  UNIQUE (user_id, day)
+);
 `;
 
 const EXERCISES = {
@@ -84,7 +93,31 @@ const EXERCISES = {
     'Sentadilla búlgara', 'Sentadilla goblet',
   ],
   Core: ['Plancha', 'Crunch abdominal', 'Elevación de piernas', 'Rueda abdominal', 'Russian twist'],
+  Cardio: ['Cinta de correr', 'Bicicleta estática', 'Elíptica', 'Remo ergómetro'],
 };
+
+// Subgrupos musculares (solo en los grupos grandes; el resto de grupos no se subdivide)
+const SUBGROUPS = {
+  Espalda: ['Dorsal', 'Espalda alta'],
+  Hombro: ['Deltoides anterior', 'Deltoides lateral', 'Deltoides posterior'],
+  Piernas: ['Cuádriceps', 'Femoral', 'Glúteo', 'Gemelo'],
+};
+// Músculo principal de cada ejercicio global (cada ejercicio suma a un solo subgrupo)
+const SUBGROUP_OF = {
+  Dominadas: 'Dorsal', 'Jalón al pecho': 'Dorsal', 'Remo con mancuerna': 'Dorsal', 'Pull-over en polea': 'Dorsal',
+  'Remo con barra': 'Espalda alta', 'Remo en polea baja': 'Espalda alta', 'Peso muerto': 'Espalda alta', 'Remo en máquina': 'Espalda alta',
+  'Press militar': 'Deltoides anterior', 'Press de hombros con mancuernas': 'Deltoides anterior', 'Elevaciones frontales': 'Deltoides anterior',
+  'Elevaciones laterales': 'Deltoides lateral', 'Remo al mentón': 'Deltoides lateral',
+  'Pájaros': 'Deltoides posterior', 'Face pull': 'Deltoides posterior',
+  Sentadilla: 'Cuádriceps', 'Prensa de piernas': 'Cuádriceps', Zancadas: 'Cuádriceps', 'Extensión de cuádriceps': 'Cuádriceps',
+  'Sentadilla búlgara': 'Cuádriceps', 'Sentadilla goblet': 'Cuádriceps',
+  'Peso muerto rumano': 'Femoral', 'Curl femoral': 'Femoral',
+  'Hip thrust': 'Glúteo', 'Elevación de talones': 'Gemelo',
+};
+
+// Tipo de ejercicio: reps (reps y kg), time (segundos), cardio (minutos y km), assisted (kg de ayuda)
+const KINDS = { Plancha: 'time' };
+const kindOf = (group, name) => KINDS[name] || (group === 'Cardio' ? 'cardio' : 'reps');
 
 // [nombre del ejercicio, series, repeticiones]
 const SUGGESTED = [
@@ -137,13 +170,54 @@ const SUGGESTED = [
 async function initDb() {
   await pool.query(SCHEMA);
 
+  // RIR: repeticiones que te quedaban al terminar la serie (opcional, NULL = sin anotar)
+  await pool.query('ALTER TABLE log_sets ADD COLUMN IF NOT EXISTS rir SMALLINT');
+
+  // Series de calentamiento (no cuentan en récords, volumen ni series por músculo)
+  await pool.query('ALTER TABLE log_sets ADD COLUMN IF NOT EXISTS warmup BOOLEAN NOT NULL DEFAULT false');
+
+  // Migración: subgrupo muscular. Una sola vez, intenta clasificar tus ejercicios propios por su nombre.
+  const hasSub = await pool.query(
+    "SELECT 1 FROM information_schema.columns WHERE table_name = 'exercises' AND column_name = 'subgroup'"
+  );
+  if (!hasSub.rowCount) {
+    await pool.query('ALTER TABLE exercises ADD COLUMN subgroup TEXT');
+    const guess = [
+      ['Piernas', 'Gemelo', 'gemelo|talones|sóleo|soleo'],
+      ['Piernas', 'Glúteo', 'hip thrust|glúteo|gluteo|patada|abducci'],
+      ['Piernas', 'Femoral', 'femoral|isquio|contracci.n pierna|curl de pierna|rumano'],
+      ['Piernas', 'Cuádriceps', 'cu.driceps|prensa|sentadilla|extensi.n|zancada|desplante|hack'],
+      ['Espalda', 'Dorsal', 'dominada|jal.n|pulldown|pull-over|pullover'],
+      ['Espalda', 'Espalda alta', 'remo|trapecio|encogimiento|peso muerto'],
+      ['Hombro', 'Deltoides posterior', 'p.jaro|posterior|face pull|reverse'],
+      ['Hombro', 'Deltoides lateral', 'lateral|remo al ment.n'],
+      ['Hombro', 'Deltoides anterior', 'press|militar|arnold|frontal'],
+    ];
+    for (const [group, sub, re] of guess) {
+      await pool.query(
+        'UPDATE exercises SET subgroup = $1 WHERE user_id IS NOT NULL AND subgroup IS NULL AND muscle_group = $2 AND name ~* $3',
+        [sub, group, re]
+      );
+    }
+  }
+
+  // Migración: columna "kind" en exercises (solo la primera vez)
+  const hasKind = await pool.query(
+    "SELECT 1 FROM information_schema.columns WHERE table_name = 'exercises' AND column_name = 'kind'"
+  );
+  if (!hasKind.rowCount) {
+    await pool.query("ALTER TABLE exercises ADD COLUMN kind TEXT NOT NULL DEFAULT 'reps'");
+    // Los ejercicios que ya tuvieras de dominadas asistidas pasan a ese tipo
+    await pool.query("UPDATE exercises SET kind = 'assisted' WHERE lower(name) LIKE 'dominadas asistidas%'");
+  }
+
   // Ejercicios globales (se insertan solo los que falten)
   for (const [group, names] of Object.entries(EXERCISES)) {
     for (const name of names) {
       await pool.query(
-        `INSERT INTO exercises (name, muscle_group, user_id) VALUES ($1, $2, NULL)
-         ON CONFLICT (name) WHERE user_id IS NULL DO NOTHING`,
-        [name, group]
+        `INSERT INTO exercises (name, muscle_group, user_id, kind, subgroup) VALUES ($1, $2, NULL, $3, $4)
+         ON CONFLICT (name) WHERE user_id IS NULL DO UPDATE SET kind = EXCLUDED.kind, subgroup = EXCLUDED.subgroup`,
+        [name, group, kindOf(group, name), SUBGROUP_OF[name] || null]
       );
     }
   }
@@ -173,4 +247,4 @@ async function initDb() {
   }
 }
 
-module.exports = { pool, initDb };
+module.exports = { pool, initDb, SUBGROUPS };
