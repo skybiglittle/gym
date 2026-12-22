@@ -364,7 +364,7 @@ async function startApp(username) {
 
 // ---------- Navegación ----------
 // Barra de abajo: Hoy · Entrenar · Historial · Progreso. Entrenar y Progreso tienen secciones arriba.
-const NAV_OF = { today: 'today', routines: 'train', exercises: 'train', suggested: 'train', history: 'history', summary: 'progress', records: 'progress', body: 'progress' };
+const NAV_OF = { today: 'today', routines: 'train', exercises: 'train', suggested: 'train', history: 'history', summary: 'progress', records: 'progress', body: 'progress', library: 'library' };
 const SECTIONS = {
   train: [['routines', 'Rutinas'], ['exercises', 'Ejercicios'], ['suggested', 'Sugeridas']],
   progress: [['summary', 'Resumen'], ['records', 'Récords'], ['body', 'Cuerpo']],
@@ -413,6 +413,7 @@ function render() {
     summary: viewProgress,
     records: viewRecords,
     body: viewBody,
+    library: () => window.Biblioteca.mount($('#view')),
   };
   views[state.tab]();
   renderRest();
