@@ -165,6 +165,69 @@ const SUGGESTED = [
       ['Jalón al pecho', 3, '10-12'], ['Curl con mancuernas', 2, '10-12'], ['Press francés', 2, '10-12'],
     ],
   },
+  {
+    name: 'Full body B',
+    description: 'Segunda versión del full body, para alternar con la primera.',
+    items: [
+      ['Peso muerto rumano', 3, '8-10'], ['Press inclinado con mancuernas', 3, '8-10'], ['Jalón al pecho', 3, '10-12'], ['Zancadas', 3, '10-12'], ['Press de hombros con mancuernas', 3, '8-10'], ['Crunch abdominal', 3, '15'],
+    ],
+  },
+  {
+    name: 'Pierna y glúteo',
+    description: 'Énfasis en glúteo y femoral.',
+    items: [
+      ['Hip thrust', 4, '8-10'], ['Sentadilla búlgara', 3, '8-10'], ['Peso muerto rumano', 3, '8-10'], ['Prensa de piernas', 3, '10-12'], ['Curl femoral', 3, '10-12'], ['Elevación de talones', 3, '12-15'],
+    ],
+  },
+  {
+    name: 'Solo máquinas (principiante)',
+    description: 'Recorrido guiado para empezar en el gimnasio.',
+    items: [
+      ['Prensa de piernas', 3, '10-12'], ['Peck deck', 3, '10-12'], ['Jalón al pecho', 3, '10-12'], ['Remo en máquina', 3, '10-12'], ['Curl femoral', 3, '10-12'], ['Extensión de tríceps en polea', 2, '12-15'], ['Curl en polea', 2, '12-15'],
+    ],
+  },
+  {
+    name: 'Solo mancuernas',
+    description: 'Todo el cuerpo con un par de mancuernas y un banco.',
+    items: [
+      ['Sentadilla goblet', 3, '10-12'], ['Press con mancuernas', 3, '8-12'], ['Remo con mancuerna', 3, '8-12'], ['Press de hombros con mancuernas', 3, '8-12'], ['Curl martillo', 2, '10-12'], ['Patada de tríceps', 2, '12-15'],
+    ],
+  },
+  {
+    name: 'Exprés (30 minutos)',
+    description: 'Lo básico cuando tienes poco tiempo.',
+    items: [
+      ['Sentadilla', 3, '8-10'], ['Press de banca', 3, '8-10'], ['Remo con barra', 3, '8-10'], ['Plancha', 2, '45 s'],
+    ],
+  },
+  {
+    name: 'Hombros y brazos',
+    description: 'Día extra para hombro, bíceps y tríceps.',
+    items: [
+      ['Press militar', 3, '8-10'], ['Elevaciones laterales', 4, '12-15'], ['Pájaros', 3, '12-15'], ['Curl con barra', 3, '8-10'], ['Press francés', 3, '8-10'], ['Curl martillo', 2, '10-12'], ['Extensión de tríceps en polea', 2, '12-15'],
+    ],
+  },
+  {
+    name: 'Pecho y espalda',
+    description: 'Empujes y tirones alternados.',
+    items: [
+      ['Press de banca inclinado', 4, '8-10'], ['Dominadas', 4, '6-10'], ['Press con mancuernas', 3, '8-12'], ['Remo en polea baja', 3, '10-12'], ['Cruce de poleas', 3, '12-15'], ['Pull-over en polea', 3, '12-15'],
+    ],
+  },
+  {
+    name: 'Core',
+    description: 'Sesión corta de abdomen, para añadir a otro día.',
+    items: [
+      ['Plancha', 3, '45 s'], ['Elevación de piernas', 3, '10-15'], ['Russian twist', 3, '20'], ['Rueda abdominal', 3, '8-12'], ['Crunch abdominal', 3, '15'],
+    ],
+  },
+  {
+    name: 'Fuerza básica',
+    description: 'Pocos ejercicios, más peso y descansos largos. Con técnica ya aprendida.',
+    items: [
+      ['Sentadilla', 5, '5'], ['Press de banca', 5, '5'], ['Peso muerto', 3, '5'], ['Press militar', 3, '6'], ['Remo con barra', 4, '6'],
+    ],
+  },
 ];
 
 async function initDb() {
