@@ -918,6 +918,7 @@ function builderHtml() {
                   <span>×</span>
                   <input class="mini wide" data-bi="${i}" data-bk="reps" value="${esc(it.reps)}" aria-label="Repeticiones de ${esc(it.name)}">
                   <button class="x" data-up="${i}" type="button" aria-label="Subir">↑</button>
+                  <button class="x" data-down="${i}" type="button" aria-label="Bajar">↓</button>
                   <button class="x" data-rm="${i}" type="button" aria-label="Quitar">✕</button></div></li>`
               )
               .join('')}</ul>`
@@ -982,6 +983,13 @@ function bindBuilder() {
     btn.addEventListener('click', () => {
       const i = Number(btn.dataset.up);
       if (i > 0) [b.items[i - 1], b.items[i]] = [b.items[i], b.items[i - 1]];
+      redraw();
+    })
+  );
+  document.querySelectorAll('[data-down]').forEach((btn) =>
+    btn.addEventListener('click', () => {
+      const i = Number(btn.dataset.down);
+      if (i < b.items.length - 1) [b.items[i + 1], b.items[i]] = [b.items[i], b.items[i + 1]];
       redraw();
     })
   );
@@ -1870,6 +1878,35 @@ function openEditLog(l) {
   dlg.showModal();
 }
 
+// Abre el editor de rutinas relleno con lo entrenado ese día.
+// Vuelve a pedir el historial sin filtros para no dejarse ejercicios fuera.
+async function routineFromDay(day) {
+  const logs = [];
+  for (let offset = 0; ; offset += 100) {
+    const r = await api(`/history?limit=100&offset=${offset}`);
+    logs.push(...r.items.filter((l) => dayKey(l.performed_at) === day));
+    const last = r.items[r.items.length - 1];
+    if (!r.hasMore || !last || (logs.length && dayKey(last.performed_at) !== day)) break;
+  }
+  if (!logs.length) return;
+  if (state.builder && state.builder.items.length && !confirm('Tienes una rutina a medio editar. ¿Descartarla?')) return;
+  const byEx = new Map();
+  logs.reverse().forEach((l) => {
+    if (!byEx.has(l.exercise_id)) byEx.set(l.exercise_id, { ...l, sets: [] });
+    byEx.get(l.exercise_id).sets.push(...l.sets);
+  });
+  const items = [...byEx.values()].map((l) => {
+    const work = l.sets.filter((x) => !x.warmup);
+    const sets = work.length ? work : l.sets;
+    const n = sets.map((x) => x.reps);
+    const [a, b] = [Math.min(...n), Math.max(...n)];
+    const unit = l.kind === 'time' ? ' s' : l.kind === 'cardio' ? ' min' : '';
+    return { exercise_id: l.exercise_id, name: l.name, muscle_group: l.muscle_group, sets: sets.length, reps: (a === b ? String(a) : `${a}-${b}`) + unit };
+  });
+  state.builder = { id: null, name: `Entreno del ${new Date(logs[0].performed_at).toLocaleDateString('es', { day: 'numeric', month: 'long' })}`, q: '', items };
+  goto('routines');
+}
+
 function histList() {
   const adv = hist.adv;
   if (!hist.items.length) {
@@ -1897,6 +1934,7 @@ function histList() {
         ${adv ? `<div class="dbar" aria-hidden="true">${bar}</div>` : ''}
       </header>
       <ul class="dlist">${d.items.map((x) => histItem(x, adv)).join('')}</ul>
+      <div class="actions" style="padding:10px"><button class="btn btn-small" data-to-routine="${dayKey(d.date)}" type="button">Guardar como rutina</button></div>
     </section>`;
   }).join('');
 }
@@ -1999,6 +2037,13 @@ async function viewHistory() {
   });
   $('#h-more').addEventListener('click', () => histLoad(false));
   $('#h-list').addEventListener('click', async (e) => {
+    const save = e.target.closest('[data-to-routine]');
+    if (save) {
+      save.disabled = true;
+      try { await routineFromDay(save.dataset.toRoutine); } catch (err) { toast(err.message, true); }
+      save.disabled = false;
+      return;
+    }
     const ed = e.target.closest('[data-edit-log]');
     if (ed) {
       openEditLog(hist.items.find((x) => x.id === Number(ed.dataset.editLog)));
