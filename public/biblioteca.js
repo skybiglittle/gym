@@ -22,6 +22,8 @@ window.Biblioteca = (() => {
   const norm = (s) => s.normalize('NFD').replace(/[\u0300\u0301\u0308]/g, '').toLowerCase();
   const btn = (attr, on, label) => `<button type="button" class="seg-b" ${attr} aria-pressed="${on}">${label}</button>`;
 
+  const sel_ = (name, label, value, opts) => `<select data-f="${name}" aria-label="${label}">${Object.entries(opts).map(([v, l]) => `<option value="${v}" ${v === value ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
+
   function card(e, i) {
     const f = F.find((x) => x[0].test(e.n.toLowerCase()));
     const p = (k, v) => (v ? `<p><b>${k}:</b> ${v}</p>` : '');
@@ -36,6 +38,7 @@ window.Biblioteca = (() => {
       : e[mode] && (mode === 'G' ? !mat || e.t === mat : e.r.every((r) => have.has(r))))
       && (!grp || e.g === grp || (grp === 'Br' && /Bi|Tr/.test(e.g))) && norm(e.n).includes(norm(q)));
     el.querySelector('#bib-n').textContent = `${out.length} ejercicios · ${sel.size} elegidos`;
+    el.querySelector('.bib-acts').hidden = !sel.size && !only;
     el.querySelector('#bib-list').innerHTML = out.map(([e, i]) => card(e, i)).join('') || '<p>No hay ejercicios con ese filtro.</p>';
   }
   function draw() {
@@ -43,15 +46,13 @@ window.Biblioteca = (() => {
       el.innerHTML = '<button type="button" class="seg-b" data-back>← Volver a ejercicios</button><iframe class="bib-frame" src="gym2.html" title="Crear rutina en casa"></iframe>';
       return;
     }
-    const filters = mode === 'G'
-      ? ['', 'M', 'P', 'S', 'D', 'B', 'C'].map((t) => btn(`data-mat="${t}"`, mat === t, t ? T[t] : 'Todo')).join('')
-      : [['D', 'Tengo mancuernas'], ['B', 'Tengo bandas'], ['R', 'Tengo barra']].map(([k, l]) => btn(`data-have="${k}"`, have.has(k), l)).join('');
+    const filters = [['D', 'Tengo mancuernas'], ['B', 'Tengo bandas'], ['R', 'Tengo barra']].map(([k, l]) => btn(`data-have="${k}"`, have.has(k), l)).join('');
     el.innerHTML = `<div class="bib-row">${btn('data-mode="G"', mode === 'G', '🏋️ Gimnasio')}${btn('data-mode="C"', mode === 'C', '🏠 Casa')}</div>
       ${mode === 'C' ? '<div class="bib-row">' + btn('data-routine', false, 'Crear rutina en casa →') + '</div>' : ''}
       <input type="search" class="bib-q" placeholder="Buscar ejercicio" aria-label="Buscar ejercicio">
-      <div class="bib-row">${filters}</div>
-      <div class="bib-row">${['', ...Object.keys(G)].map((g) => btn(`data-grp="${g}"`, grp === g, g ? G[g] : 'Todos los grupos')).join('')}</div>
-      <div class="bib-row">${btn('data-only', only, 'Ver mi selección')}${btn('data-copy', false, 'Copiar lista')}${btn('data-clear', false, 'Borrar selección')}</div>
+      ${mode === 'C' ? '<div class="bib-row">' + filters + '</div>' : ''}
+      <div class="bib-sels">${mode === 'G' ? sel_('mat', 'Material', mat, { '': 'Todo el material', ...T }) : ''}${sel_('grp', 'Grupo muscular', grp, { '': 'Todos los grupos', ...G })}</div>
+      <div class="bib-row bib-acts">${btn('data-only', only, 'Ver mi selección')}${btn('data-copy', false, 'Copiar lista')}${btn('data-clear', false, 'Borrar')}</div>
       <p id="bib-n"></p><div id="bib-list"></div><p><small>Son pautas generales, no una prescripción individual. Empieza con poco peso y recorrido cómodo; no fuerces movimientos que provoquen dolor. Si tienes molestias o dudas técnicas, consulta con un profesional.</small></p>`;
     el.querySelector('.bib-q').value = q;
     list();
@@ -76,7 +77,14 @@ window.Biblioteca = (() => {
     draw();
   }
   const css = document.createElement('style');
-  css.textContent = '.bib-row{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.bib-row .seg-b{flex:0 0 auto;border:1px solid var(--line);padding:8px 12px}.bib-row [aria-pressed="true"]{background:var(--ink);color:var(--bg)}.bib-q{width:100%;box-sizing:border-box}.bib-card{display:flex;gap:10px;padding:10px;margin:6px 0;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius)}.bib-card details{flex:1}.bib-card small{color:var(--muted)}.bib-frame{width:100%;height:calc(100dvh - 210px);border:0;margin-top:8px}';
+  css.textContent = `.bib-row{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}.bib-row[hidden]{display:none}
+.bib-row .seg-b{flex:1 1 auto;border:1px solid var(--line);background:var(--surface);padding:10px 12px}
+.bib-row .seg-b[aria-pressed="true"]{background:var(--ink);color:var(--surface)}
+.bib-sels{display:flex;gap:8px;margin:10px 0}.bib-sels select{flex:1;min-width:0}
+.bib-card{display:flex;align-items:flex-start;gap:12px;padding:14px;margin:8px 0;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius)}
+.bib-card input[type=checkbox]{flex:0 0 22px;width:22px;height:22px;margin:0;padding:0;accent-color:var(--ink)}
+.bib-card details{flex:1;min-width:0}.bib-card summary{cursor:pointer}.bib-card small{display:block;color:var(--muted);margin-top:2px}.bib-card p{margin:8px 0 0}
+.bib-frame{width:100%;height:calc(100dvh - 210px);border:0;margin-top:8px}`;
   document.head.append(css);
   return {
     mount(view) {
@@ -85,7 +93,9 @@ window.Biblioteca = (() => {
       el.addEventListener('click', click);
       el.addEventListener('input', (ev) => { if (ev.target.matches('.bib-q')) { q = ev.target.value; list(); } });
       el.addEventListener('change', (ev) => {
-        const i = Number(ev.target.dataset.id);
+        const { f, id } = ev.target.dataset;
+        if (f) { if (f === 'mat') mat = ev.target.value; else grp = ev.target.value; list(); return; }
+        const i = Number(id);
         if (ev.target.type !== 'checkbox') return;
         ev.target.checked ? sel.add(i) : sel.delete(i);
         ls('sel', JSON.stringify([...sel]));
