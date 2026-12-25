@@ -51,6 +51,7 @@ const state = {
   authMode: 'login',
   builder: null, // { id?, name, items: [{exercise_id,name,muscle_group,sets,reps}], q }
   session: null, // entreno guiado en curso
+  prefs: { exercises: {}, muscles: {} }, // notas y objetivos
 };
 
 // ---------- Utilidades ----------
@@ -351,10 +352,11 @@ async function startApp(username) {
   state.tab = 'today';
   $('#view').innerHTML = '<p class="muted">Cargando…</p>';
   try {
-    [state.exercises, state.routines, state.suggested] = await Promise.all([
+    [state.exercises, state.routines, state.suggested, state.prefs] = await Promise.all([
       api('/exercises'),
       api('/routines'),
       api('/routines/suggested'),
+      api('/prefs'),
     ]);
     render();
   } catch (err) {
@@ -477,6 +479,36 @@ const lastBlock = (history, range, kind = 'reps') => {
   );
 };
 
+// ---------- Notas y objetivo de cada ejercicio ----------
+const prefsBlock = (id, kind) => {
+  const p = state.prefs.exercises[id] || {};
+  return `<div class="prefs" data-prefs="${id}">
+    <label>Notas<textarea data-p="note" rows="2" maxlength="500" placeholder="Altura del banco, agarre, asiento…">${esc(p.note || '')}</textarea></label>
+    ${kind === 'reps' ? `<label>Objetivo (kg)<input data-p="goal" inputmode="decimal" value="${p.goal ? esc(fmtKg(p.goal)) : ''}" placeholder="Sin objetivo"></label>` : ''}
+  </div>`;
+};
+const prefTimers = {};
+let prefQueue = Promise.resolve(); // los guardados van en orden, uno detrás de otro
+function bindPrefs(root) {
+  const box = $('[data-prefs]', root);
+  if (!box) return;
+  const id = Number(box.dataset.prefs);
+  const save = () => {
+    clearTimeout(prefTimers[id]);
+    const body = { ...state.prefs.exercises[id] };
+    prefQueue = prefQueue
+      .then(() => api(`/exercises/${id}/prefs`, { method: 'PUT', body }))
+      .catch((err) => toast(err.message, true));
+  };
+  box.addEventListener('input', (e) => {
+    const p = (state.prefs.exercises[id] ||= { note: '', goal: null });
+    p[e.target.dataset.p] = e.target.value;
+    clearTimeout(prefTimers[id]);
+    prefTimers[id] = setTimeout(save, 900);
+  });
+  box.addEventListener('change', save);
+}
+
 // ---------- Calculadora de discos ----------
 const PLATES = [25, 20, 15, 10, 5, 2.5, 1.25];
 const PLATE_COL = { 25: '#c8312b', 20: '#1f5fbf', 15: '#e6b422', 10: '#2e8b57', 5: '#9aa7ae', 2.5: '#14212a', 1.25: '#566771' };
@@ -566,6 +598,9 @@ function mountSetEditor(root, rows, kind = 'reps') {
         )
         .join('')}
     </div>
+    ${warmable ? `<div class="bump"><span>${UNITS[kind][1]} (series sin hacer):</span>
+      <button class="btn btn-small" data-bump="-2.5" type="button">−2,5</button>
+      <button class="btn btn-small" data-bump="2.5" type="button">+2,5</button></div>` : ''}
     <div class="set-tools">
       <button class="btn btn-small" data-add-set type="button">${kind === 'cardio' ? 'Añadir tramo' : 'Añadir serie'}</button>
       ${kind === 'reps' ? '<button class="btn btn-small" data-plates type="button">🧮 Discos</button>' : ''}
@@ -594,6 +629,18 @@ function mountSetEditor(root, rows, kind = 'reps') {
       const r = rows[Number(wm.dataset.warm)];
       r.warmup = !r.warmup;
       if (r.warmup) r.rir = '';
+      draw();
+      return;
+    }
+    const bump = e.target.closest('[data-bump]');
+    if (bump) {
+      const pending = rows.filter((r) => !r.done && !r.warmup);
+      const filled = pending.filter((r) => String(r.weight) !== '');
+      // Las casillas vacías no se tocan, salvo que estén todas vacías
+      for (const r of filled.length ? filled : pending) {
+        const w = parseFloat(String(r.weight).replace(',', '.')) || 0;
+        r.weight = fmtKg(Math.round(Math.max(0, w + Number(bump.dataset.bump)) * 100) / 100);
+      }
       draw();
       return;
     }
@@ -728,6 +775,7 @@ async function openLogger(ex, routineId = null, targetSets = 0, targetReps = '')
       ${full.custom && SUBGROUPS[full.muscle_group] ? `<label class="kind-pick">Subgrupo muscular
         <select id="dlg-sub"><option value="">Sin especificar</option>${SUBGROUPS[full.muscle_group].map((o) => `<option${o === full.subgroup ? ' selected' : ''}>${o}</option>`).join('')}</select></label>` : ''}
       ${lastBlock(history, targetReps ? parseRange(targetReps) : undefined, kind)}
+      ${prefsBlock(ex.id, kind)}
       <div id="dlg-editor"></div>
       <div class="rest" data-rest></div>
     </div>
@@ -737,6 +785,7 @@ async function openLogger(ex, routineId = null, targetSets = 0, targetReps = '')
     </div>`;
 
   mountSetEditor($('#dlg-editor', dlg), rows, kind);
+  bindPrefs(dlg);
   mountRecs($('[data-recs]', dlg), { history, range: targetReps ? parseRange(targetReps) : undefined, sets: targetSets, kind, rows });
   $('#dlg-close', dlg).onclick = $('#dlg-cancel', dlg).onclick = () => dlg.close();
 
@@ -1062,6 +1111,7 @@ async function viewSession() {
         <span class="target">Objetivo ${ex.target_sets} × ${esc(ex.target_reps)}</span></div>
       <div class="session-body">
         ${lastBlock(s.hist[i], parseRange(ex.target_reps), kind)}
+        ${prefsBlock(ex.exercise_id, kind)}
         ${saved ? `<div class="last"><b>Guardado.</b> ${esc(fmtSets(saved, kind))}</div>` : '<div id="s-editor"></div>'}
         <div class="rest" data-rest></div>
       </div>
@@ -1081,6 +1131,7 @@ async function viewSession() {
     mountSetEditor($('#s-editor'), s.rows[i], kind);
     mountRecs($('#view [data-recs]'), { history: s.hist[i], range: parseRange(ex.target_reps), sets: ex.target_sets, kind, rows: s.rows[i] });
   }
+  bindPrefs($('#view'));
   renderRest();
 
   const next = () => {
@@ -1385,7 +1436,78 @@ function spark(vals) {
 }
 
 // ---------- Vista: Mis récords ----------
-const rec = { data: [], q: '', group: 'Todos', sort: 'e1rm' };
+const rec = { data: [], q: '', group: 'Todos', sub: '', minReps: 1, days: 0, sort: 'e1rm' };
+
+// Ejercicios que pasan el filtro de grupo y subgrupo
+const recInGroup = () =>
+  rec.data.filter((r) => (rec.group === 'Todos' || r.muscle_group === rec.group) && (!rec.sub || r.subgroup === rec.sub));
+
+// Lista de arriba: peso máximo por ejercicio según repeticiones mínimas y periodo
+function recMaxes() {
+  const since = rec.days ? Date.now() - rec.days * 86400000 : 0;
+  const weighted = [], other = [];
+  for (const r of recInGroup()) {
+    const sessions = r.sessions.filter((s) => new Date(s.date) >= since);
+    if (!sessions.length) continue;
+    if (r.sessions.some((s) => s.loads.length)) {
+      let best = null;
+      for (const s of sessions)
+        for (const [weight, reps] of s.loads)
+          if (reps >= rec.minReps && (!best || weight > best.weight || (weight === best.weight && reps > best.reps)))
+            best = { r, weight, reps, date: s.date };
+      if (best) weighted.push(best);
+    } else {
+      // Sin carga: tiempo, cardio, peso corporal (o asistidas sin peso corporal apuntado)
+      const top = (key) => sessions.reduce((a, s) => (s[key] > a[key] ? s : a));
+      let value, date;
+      if (r.kind === 'time') { const s = top('maxSet'); value = fmtDur(s.maxSet); date = s.date; }
+      else if (r.kind === 'cardio') { const s = top('totalReps'); value = `${s.totalReps} min`; date = s.date; }
+      else if (r.kind === 'assisted') {
+        const s = sessions.reduce((a, x) => (x.assist < a.assist ? x : a));
+        value = `${fmtKg(s.assist)} kg ayuda`; date = s.date;
+      } else { const s = top('maxSet'); value = `${s.maxSet} reps`; date = s.date; }
+      other.push({ r, value, date });
+    }
+  }
+  weighted.sort((a, b) => b.weight - a.weight || b.reps - a.reps);
+  other.sort((a, b) => a.r.name.localeCompare(b.r.name, 'es'));
+  return { weighted, other };
+}
+
+const recDate = (d) => new Date(d).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' });
+const recRow = (r, detail, value) => `<button class="mx-row" type="button" data-rx="${r.exercise_id}">
+  ${plate(r.muscle_group)}<span class="mx-name">${esc(r.name)}<small>${detail}</small></span><b>${value}</b></button>`;
+
+function recGoalsHtml() {
+  const rows = state.exercises
+    .filter((e) => e.kind === 'reps' && Number(String((state.prefs.exercises[e.id] || {}).goal || '').replace(',', '.')) > 0)
+    .filter((e) => (rec.group === 'Todos' || e.muscle_group === rec.group) && (!rec.sub || e.subgroup === rec.sub))
+    .map((e) => {
+      const goal = Number(String(state.prefs.exercises[e.id].goal).replace(',', '.'));
+      const r = rec.data.find((x) => x.exercise_id === e.id);
+      const best = r ? Math.max(0, ...r.sessions.flatMap((s) => s.loads.map((l) => l[0]))) : 0;
+      return { e, goal, best, pct: Math.min(best / goal, 1) };
+    })
+    .sort((a, b) => b.pct - a.pct);
+  if (!rows.length) return '';
+  return `<section class="mx"><h3>Objetivos</h3>${rows.map(({ e, goal, best, pct }) => `<div class="goal">
+    <div><span>${plate(e.muscle_group)}${esc(e.name)}</span><b>${fmtKg(best)} / ${fmtKg(goal)} kg</b></div>
+    <progress max="1" value="${pct}" aria-label="Objetivo de ${esc(e.name)}"></progress>
+    <small>${best >= goal ? '✅ Conseguido' : `Te faltan ${fmtKg(Math.round((goal - best) * 100) / 100)} kg`}</small></div>`).join('')}</section>`;
+}
+
+function recMaxHtml() {
+  const { weighted, other } = recMaxes();
+  const detail = (x) => `${x.reps} ${x.reps === 1 ? 'rep' : 'reps'} · ${recDate(x.date)}${x.r.kind === 'assisted' ? ' · carga real' : ''}`;
+  const [first, ...rest] = weighted;
+  const main = first
+    ? `<button class="mx-top" type="button" data-rx="${first.r.exercise_id}">
+        <b>${fmtKg(first.weight)} kg</b><span>${plate(first.r.muscle_group)}${esc(first.r.name)}</span><small>${detail(first)}</small></button>
+       ${rest.map((x) => recRow(x.r, detail(x), `${fmtKg(x.weight)} kg`)).join('')}`
+    : '<p class="muted">No hay series con peso para estos filtros.</p>';
+  return `${recGoalsHtml()}<section class="mx"><h3>Peso máximo levantado</h3>${main}</section>
+    ${other.length ? `<section class="mx"><h3>Sin peso</h3>${other.map((x) => recRow(x.r, recDate(x.date), x.value)).join('')}</section>` : ''}`;
+}
 
 function recHeadline(r) {
   if (r.kind === 'time') return { label: 'Serie más larga', value: fmtDur(r.maxReps) };
@@ -1416,7 +1538,7 @@ function sortRecords(list) {
 function recCards() {
   const q = rec.q.trim().toLowerCase();
   const list = sortRecords(
-    rec.data.filter((r) => (rec.group === 'Todos' || r.muscle_group === rec.group) && r.name.toLowerCase().includes(q))
+    recInGroup().filter((r) => r.name.toLowerCase().includes(q))
   );
   if (!list.length) return '<div class="empty">Ningún ejercicio coincide con la búsqueda.</div>';
   return `<div class="rgrid">${list.map((r) => {
@@ -1490,25 +1612,42 @@ async function viewRecords() {
 
   $('#view').innerHTML = `
     <div class="view-head"><h2>Mis récords 🏆</h2><span class="muted">${data.length} ejercicios</span></div>
+    <div class="filters">
+      <button class="chip all" data-rg="Todos" aria-pressed="${rec.group === 'Todos'}">Todos</button>
+      ${GROUPS.map((g) => `<button class="chip" data-rg="${g}" aria-pressed="${rec.group === g}">${plate(g)}${g}</button>`).join('')}
+    </div>
+    <div class="filters" id="rec-subs"></div>
+    <div class="toolbar">
+      <label class="sort"><span class="muted">Repeticiones</span>
+        <select id="rec-reps">${[1, 3, 5, 8].map((n) => `<option value="${n}">${n === 1 ? 'Todas' : `${n} o más`}</option>`).join('')}</select></label>
+      <label class="sort"><span class="muted">Periodo</span>
+        <select id="rec-days">
+          <option value="0">Siempre</option>
+          <option value="30">Últimos 30 días</option>
+          <option value="90">Últimos 3 meses</option>
+          <option value="365">Último año</option>
+        </select></label>
+    </div>
+    <div id="rec-max"></div>
+
+    <details class="panel">
+      <summary>Resumen y gráficas</summary>
     <div class="stats">
       <div class="stat"><b>${prs30}</b><span>récords en 30 días</span></div>
       <div class="stat"><b>${totalPr}</b><span>récords en total</span></div>
       <div class="stat wide"><b>${top ? `${fmt1(top.e1rm)} kg` : '—'}</b><span>${top ? `mejor 1RM · ${esc(top.name)}` : 'aún sin 1RM estimado'}</span></div>
     </div>
 
-    <details class="panel" open>
-      <summary>Panorama</summary>
       <div class="chart-grid">
         <figure class="chart"><figcaption>Tus mayores 1RM estimados (kg)</figcaption>
           ${hbars || '<p class="muted chart-empty">Apunta series con peso para ver tus 1RM.</p>'}</figure>
         ${prChart}
       </div>
+
     </details>
 
-    <div class="filters">
-      <button class="chip all" data-rg="Todos" aria-pressed="${rec.group === 'Todos'}">Todos</button>
-      ${GROUPS.map((g) => `<button class="chip" data-rg="${g}" aria-pressed="${rec.group === g}">${plate(g)}${g}</button>`).join('')}
-    </div>
+    <details class="panel">
+      <summary>Todas las marcas y 1RM</summary>
     <div class="toolbar">
       <label class="search"><span class="muted">Buscar</span>
         <input id="rec-search" type="search" placeholder="Press de banca, dominadas…" value="${esc(rec.q)}"></label>
@@ -1521,23 +1660,46 @@ async function viewRecords() {
         </select></label>
     </div>
     <div id="rec-list">${recCards()}</div>
-    <p class="chart-note foot">1RM estimado con la fórmula de Epley: peso × (1 + repeticiones ÷ 30). Solo cuentan series de hasta ${EPLEY_MAX_REPS} repeticiones. En dominadas asistidas se usa tu peso corporal menos la ayuda.</p>`;
+    <p class="chart-note foot">1RM estimado con la fórmula de Epley: peso × (1 + repeticiones ÷ 30). Solo cuentan series de hasta ${EPLEY_MAX_REPS} repeticiones. En dominadas asistidas se usa tu peso corporal menos la ayuda.</p>
+    </details>`;
 
   $('#rec-sort').value = rec.sort;
+  $('#rec-reps').value = rec.minReps;
+  $('#rec-days').value = rec.days;
+  const refreshMax = () => ($('#rec-max').innerHTML = recMaxHtml());
   const refresh = () => ($('#rec-list').innerHTML = recCards());
+  const paintSubs = () => {
+    const subs = SUBGROUPS[rec.group];
+    $('#rec-subs').hidden = !subs;
+    $('#rec-subs').innerHTML = subs
+      ? ['', ...subs].map((o) => `<button class="chip" type="button" data-rs="${o}" aria-pressed="${rec.sub === o}">${o || 'Todo'}</button>`).join('')
+      : '';
+  };
+  const openFrom = (e) => {
+    const c = e.target.closest('[data-rx]');
+    if (c) openRecordDetail(rec.data.find((r) => r.exercise_id === Number(c.dataset.rx)));
+  };
   $('#rec-search').addEventListener('input', (e) => { rec.q = e.target.value; refresh(); });
   $('#rec-sort').addEventListener('change', (e) => { rec.sort = e.target.value; refresh(); });
+  $('#rec-reps').addEventListener('change', (e) => { rec.minReps = Number(e.target.value); refreshMax(); });
+  $('#rec-days').addEventListener('change', (e) => { rec.days = Number(e.target.value); refreshMax(); });
   document.querySelectorAll('[data-rg]').forEach((b) =>
     b.addEventListener('click', () => {
       rec.group = b.dataset.rg;
+      rec.sub = '';
       document.querySelectorAll('[data-rg]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
-      refresh();
+      paintSubs(); refreshMax(); refresh();
     })
   );
-  $('#rec-list').addEventListener('click', (e) => {
-    const c = e.target.closest('[data-rx]');
-    if (c) openRecordDetail(rec.data.find((r) => r.exercise_id === Number(c.dataset.rx)));
+  $('#rec-subs').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-rs]');
+    if (!b) return;
+    rec.sub = b.dataset.rs;
+    paintSubs(); refreshMax(); refresh();
   });
+  $('#rec-list').addEventListener('click', openFrom);
+  $('#rec-max').addEventListener('click', openFrom);
+  paintSubs(); refreshMax();
 }
 
 function openRecordDetail(r) {
@@ -1754,11 +1916,12 @@ function muscleWeek(st) {
   const bars = gs.map((g) => {
     const n = st.by7[g] || 0;
     const zone = n < SET_LO ? 'low' : n <= SET_HI ? 'ok' : 'high';
-    const msg = n < SET_LO ? `te faltan ${SET_LO - n} para llegar a ${SET_LO}` : n <= SET_HI ? 'zona recomendada' : 'volumen alto';
+    const target = state.prefs.muscles[g];
+    const msg = target ? (n < target ? `te faltan ${target - n} para tu objetivo de ${target}` : `objetivo de ${target} completado`) : n < SET_LO ? `te faltan ${SET_LO - n} para llegar a ${SET_LO}` : n <= SET_HI ? 'zona recomendada' : 'volumen alto';
     let html = `<div class="sbar ${zone}" data-tip="${esc(`${g}: ${n} series en 7 días · ${msg}`)}" tabindex="0">
       <span class="sb-name">${plate(g)}<span>${g}</span></span>
       <span class="sb-track"><i class="sb-zone" style="left:${((SET_LO / max) * 100).toFixed(1)}%;width:${(((SET_HI - SET_LO) / max) * 100).toFixed(1)}%"></i><i class="sb-fill" style="width:${n ? Math.max((n / max) * 100, 2).toFixed(1) : 0}%"></i></span>
-      <b>${n}</b></div>`;
+      <b>${target ? `${n}/${target}` : n}</b></div>`;
     if (SUBGROUPS[g] && n > 0) {
       const sub = st.sub7[g] || {};
       html += SUBGROUPS[g].map((name) => subRow(g, name, sub[name] || 0)).join('');
@@ -2150,11 +2313,47 @@ async function viewToday() {
       <button class="link" data-go="summary" type="button">Ver progreso</button>`
     : '';
 
-  $('#view').innerHTML = head + live + next + last + week;
+  $('#view').innerHTML = head + live + next + last + week + weekTargetsHtml(st.by7);
+  $('#w-edit').addEventListener('click', openTargets);
   document.querySelectorAll('[data-today-train]').forEach((b) =>
     b.addEventListener('click', () => startSession(state.routines.find((r) => r.id === Number(b.dataset.todayTrain))))
   );
   document.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => goto(b.dataset.go)));
+}
+
+// ---------- Objetivo de series semanales ----------
+function weekTargetsHtml(by7) {
+  const list = GROUPS.filter((g) => state.prefs.muscles[g]);
+  return `<h3 class="today-h">Series por músculo (7 días)</h3>
+    ${list.length ? `<section class="mx">${list.map((g) => {
+      const n = by7[g] || 0, t = state.prefs.muscles[g];
+      return `<div class="goal"><div><span>${plate(g)}${g}</span><b>${n} de ${t}</b></div>
+        <progress max="${t}" value="${Math.min(n, t)}" aria-label="Series de ${g}"></progress>
+        <small>${n >= t ? '✅ Completado' : `Te faltan ${t - n}`}</small></div>`;
+    }).join('')}</section>` : ''}
+    <button class="link" id="w-edit" type="button">${list.length ? 'Cambiar objetivos' : 'Poner objetivos semanales'}</button>`;
+}
+
+function openTargets() {
+  const dlg = $('#logger');
+  dlg.innerHTML = `<div class="dlg-head"><h3>Series por semana</h3></div>
+    <div class="dlg-body"><p class="muted">Deja en blanco los grupos sin objetivo. Como referencia, 10-20 series.</p>
+      ${GROUPS.filter((g) => g !== 'Cardio').map((g) => `<label class="target-row"><span>${plate(g)}${g}</span>
+        <input type="number" min="0" max="60" inputmode="numeric" data-g="${g}" value="${state.prefs.muscles[g] || ''}"></label>`).join('')}</div>
+    <div class="dlg-foot"><button class="btn" id="t-cancel" type="button">Cancelar</button>
+      <button class="btn btn-primary" id="t-save" type="button">Guardar</button></div>`;
+  $('#t-cancel', dlg).onclick = () => dlg.close();
+  $('#t-save', dlg).onclick = async () => {
+    const targets = Object.fromEntries([...dlg.querySelectorAll('[data-g]')].map((i) => [i.dataset.g, i.value]));
+    try {
+      state.prefs.muscles = await api('/muscle-targets', { method: 'PUT', body: { targets } });
+      dlg.close();
+      render();
+    } catch (err) {
+      toast(err.message, true);
+    }
+  };
+  dlg.showModal();
 }
 
 // ---------- Vista: Peso corporal ----------

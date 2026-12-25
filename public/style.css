@@ -491,3 +491,29 @@ dialog.wide-dlg { width: min(680px, calc(100vw - 20px)); max-height: calc(100vh 
 .rec-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .rec .link { margin-left: 12px; }
 .rec ul { margin: 8px 0; padding-left: 18px; }
+
+/* ---------- Récords: peso máximo ---------- */
+.filters[hidden] { display: none; }
+.mx { background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px; margin: 12px 0; }
+.mx h3 { margin: 0 0 4px; font-size: 1rem; }
+.mx button { width: 100%; background: none; border: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.mx small { display: block; opacity: .7; font-size: .8rem; }
+.mx-top { display: block; padding: 4px 0 10px; }
+.mx-top > b { display: block; font: 700 2.6rem/1.1 'Barlow Condensed', sans-serif; }
+.mx-row { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-top: 1px solid var(--line) !important; }
+.mx-name { flex: 1; min-width: 0; }
+.mx-row > b { white-space: nowrap; }
+.panel > .stats, .panel > .toolbar, .panel > #rec-list, .panel > .chart-note { margin-left: 12px; margin-right: 12px; }
+.mx-top > span { display: flex; align-items: center; gap: 8px; }
+
+/* ---------- Notas, objetivos y ajuste de peso ---------- */
+.prefs { display: grid; gap: 8px; margin: 10px 0; }
+.prefs label { display: grid; gap: 4px; margin: 0; font-weight: 500; font-size: 14px; }
+.prefs textarea, .prefs input { width: 100%; font: inherit; font-size: 16px; padding: 8px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); color: var(--ink); }
+.bump { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 10px 0; font-size: 14px; }
+.goal { padding: 8px 0; }
+.goal > div, .goal > div > span, .target-row, .target-row > span { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.goal progress { width: 100%; height: 8px; accent-color: var(--accent); }
+.goal small { display: block; }
+.target-row { margin: 8px 0; }
+.target-row > input { width: 80px; }
