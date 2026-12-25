@@ -361,7 +361,7 @@ const E1RM_SQL = `CASE WHEN ${LOAD_SQL} > 0 AND s.reps BETWEEN 1 AND ${MAX_REPS_
 app.get('/api/records', auth, wrap(async (req, res) => {
   const [{ rows }, bws] = await Promise.all([
     pool.query(
-      `SELECT e.id AS exercise_id, e.name, e.muscle_group, e.kind,
+      `SELECT e.id AS exercise_id, e.name, e.muscle_group, e.subgroup, e.kind,
               l.id AS log_id, l.performed_at, s.reps, s.weight_kg::float AS weight
        FROM workout_logs l
        JOIN exercises e ON e.id = l.exercise_id
@@ -381,6 +381,7 @@ app.get('/api/records', auth, wrap(async (req, res) => {
         exercise_id: row.exercise_id,
         name: row.name,
         muscle_group: row.muscle_group,
+        subgroup: row.subgroup,
         kind: row.kind,
         sessions: new Map(),
         repsByWeight: new Map(),
@@ -406,7 +407,7 @@ app.get('/api/records', auth, wrap(async (req, res) => {
 
     let ses = ex.sessions.get(row.log_id);
     if (!ses) {
-      ses = { date, volume: 0, maxWeight: 0, e1rm: null, topSet: null, sets: 0, reps: 0, maxSet: 0, dist: 0, assist: null };
+      ses = { date, volume: 0, maxWeight: 0, e1rm: null, topSet: null, sets: 0, reps: 0, maxSet: 0, dist: 0, assist: null, loads: [] };
       ex.sessions.set(row.log_id, ses);
     }
     ses.sets += 1;
@@ -420,6 +421,7 @@ app.get('/api/records', auth, wrap(async (req, res) => {
       if (ex.firstAssist === null) ex.firstAssist = raw;
     }
     if (weight > ses.maxWeight) ses.maxWeight = weight;
+    if (weight > 0 && (kind === 'reps' || kind === 'assisted')) ses.loads.push([round2(weight), reps]);
     const est = epley(weight, reps);
     if (est !== null && (ses.e1rm === null || est > ses.e1rm)) {
       ses.e1rm = est;
@@ -455,6 +457,7 @@ app.get('/api/records', auth, wrap(async (req, res) => {
         maxSet: s.maxSet,
         dist: round2(s.dist),
         assist: s.assist,
+        loads: s.loads,
         // Valor con el que se compara cada sesión para detectar récords
         metric: ex.kind === 'time' ? s.maxSet : ex.kind === 'cardio' ? s.reps : e1rm,
       };
@@ -481,6 +484,7 @@ app.get('/api/records', auth, wrap(async (req, res) => {
       exercise_id: ex.exercise_id,
       name: ex.name,
       muscle_group: ex.muscle_group,
+      subgroup: ex.subgroup,
       kind: ex.kind,
       e1rm: strength ? best : null, e1rmDate: strength ? bestDate : null, e1rmSet: strength ? bestSet : null,
       firstE1rm: strength ? firstMetric : null,
@@ -616,6 +620,59 @@ app.post('/api/bodyweight', auth, wrap(async (req, res) => {
 app.delete('/api/bodyweight/:id', auth, wrap(async (req, res) => {
   await pool.query('DELETE FROM body_weight WHERE id = $1 AND user_id = $2', [Number(req.params.id), req.user.id]);
   res.json({ ok: true });
+}));
+
+// ---------- Notas y objetivos ----------
+app.get('/api/prefs', auth, wrap(async (req, res) => {
+  const [ex, mu] = await Promise.all([
+    pool.query('SELECT exercise_id, note, goal_kg::float AS goal FROM exercise_prefs WHERE user_id = $1', [req.user.id]),
+    pool.query('SELECT muscle_group, sets FROM muscle_targets WHERE user_id = $1', [req.user.id]),
+  ]);
+  res.json({
+    exercises: Object.fromEntries(ex.rows.map((r) => [r.exercise_id, { note: r.note, goal: r.goal }])),
+    muscles: Object.fromEntries(mu.rows.map((r) => [r.muscle_group, r.sets])),
+  });
+}));
+
+app.put('/api/exercises/:id/prefs', auth, wrap(async (req, res) => {
+  const id = Number(req.params.id);
+  const ex = await pool.query('SELECT id FROM exercises WHERE id = $1 AND (user_id IS NULL OR user_id = $2)', [id, req.user.id]);
+  if (!ex.rowCount) return res.status(404).json({ error: 'Ejercicio no encontrado.' });
+  const note = String(req.body.note || '').trim().slice(0, 500);
+  const raw = String(req.body.goal ?? '').replace(',', '.').trim();
+  const goal = raw === '' ? null : Number(raw);
+  if (goal !== null && !(goal > 0 && goal <= 2000)) return res.status(400).json({ error: 'El objetivo debe estar entre 0 y 2000 kg.' });
+  await pool.query(
+    `INSERT INTO exercise_prefs (user_id, exercise_id, note, goal_kg) VALUES ($1, $2, $3, $4)
+     ON CONFLICT (user_id, exercise_id) DO UPDATE SET note = EXCLUDED.note, goal_kg = EXCLUDED.goal_kg`,
+    [req.user.id, id, note, goal]
+  );
+  res.json({ note, goal });
+}));
+
+// Se envían todos los grupos; vacío o 0 quita el objetivo
+app.put('/api/muscle-targets', auth, wrap(async (req, res) => {
+  const targets = req.body.targets || {};
+  const clean = {};
+  for (const g of GROUPS) {
+    const n = parseInt(targets[g], 10);
+    if (g !== 'Cardio' && n > 0 && n <= 60) clean[g] = n;
+  }
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query('DELETE FROM muscle_targets WHERE user_id = $1', [req.user.id]);
+    for (const [g, n] of Object.entries(clean)) {
+      await client.query('INSERT INTO muscle_targets (user_id, muscle_group, sets) VALUES ($1, $2, $3)', [req.user.id, g, n]);
+    }
+    await client.query('COMMIT');
+    res.json(clean);
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
+  }
 }));
 
 // ---------- Rutinas ----------

@@ -69,6 +69,23 @@ CREATE TABLE IF NOT EXISTS body_weight (
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   UNIQUE (user_id, day)
 );
+
+-- Nota y objetivo de peso de cada usuario en cada ejercicio
+CREATE TABLE IF NOT EXISTS exercise_prefs (
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  exercise_id INTEGER NOT NULL REFERENCES exercises(id) ON DELETE CASCADE,
+  note TEXT NOT NULL DEFAULT '',
+  goal_kg NUMERIC(6,2),
+  PRIMARY KEY (user_id, exercise_id)
+);
+
+-- Objetivo de series semanales por grupo muscular
+CREATE TABLE IF NOT EXISTS muscle_targets (
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  muscle_group TEXT NOT NULL,
+  sets INTEGER NOT NULL,
+  PRIMARY KEY (user_id, muscle_group)
+);
 `;
 
 const EXERCISES = {
