@@ -517,3 +517,6 @@ dialog.wide-dlg { width: min(680px, calc(100vw - 20px)); max-height: calc(100vh 
 .goal small { display: block; }
 .target-row { margin: 8px 0; }
 .target-row > input { width: 80px; }
+
+.how summary { cursor: pointer; font-weight: 600; padding: 6px 0; }
+.how p { margin: 6px 0; }

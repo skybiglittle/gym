@@ -75,6 +75,10 @@ async function api(path, opts = {}) {
     throw new Error(data.error || 'Inicia sesión.');
   }
   if (!res.ok) throw new Error(data.error || 'Algo salió mal.');
+  if (path === '/logs' && opts.method === 'POST') {
+    const ex = state.exercises.find((e) => e.id === Number(opts.body.exercise_id));
+    if (ex) ex.last_used = new Date().toISOString();
+  }
   return data;
 }
 
@@ -349,7 +353,7 @@ async function startApp(username) {
   $('#auth').hidden = true;
   $('#app').hidden = false;
   $('#who-name').textContent = username;
-  state.tab = 'today';
+  state.tab = 'exercises';
   $('#view').innerHTML = '<p class="muted">Cargando…</p>';
   try {
     [state.exercises, state.routines, state.suggested, state.prefs] = await Promise.all([
@@ -382,7 +386,7 @@ $('#tabs').addEventListener('click', (e) => {
   const b = e.target.closest('[data-tab]');
   if (!b) return;
   const n = b.dataset.tab;
-  goto(n === 'train' ? state.lastTrain : n === 'progress' ? state.lastProg : n);
+  goto(n === 'train' ? (state.session ? 'routines' : 'exercises') : n === 'progress' ? 'records' : n);
 });
 $('#seg').addEventListener('click', (e) => {
   const b = e.target.closest('[data-sec]');
@@ -569,19 +573,27 @@ function openPlates(startWeight) {
   if (!dlg.open) dlg.showModal();
 }
 
+// Explicación del ejercicio (plegada), si está en la biblioteca
+function howBlock(name) {
+  const x = window.Biblioteca.how(name);
+  return x ? `<details class="how"><summary>Cómo se hace</summary>${x.p ? `<p><b>Colócate:</b> ${esc(x.p)}</p>` : ''}<p><b>Ejecución:</b> ${esc(x.h)}</p></details>` : '';
+}
+
 // Dibuja las filas de series dentro de "root". Las modificaciones se guardan en "rows".
 function mountSetEditor(root, rows, kind = 'reps') {
   const presets = PRESETS[kind] || [];
   const warmable = kind === 'reps' || kind === 'assisted';
+  let showRir = store.get('showRir', '0') === '1'; // oculto por defecto
   const draw = () => {
+    const rirOn = warmable && showRir;
     root.innerHTML = `
     ${presets.length ? `<div class="rep-presets">
       <span>${kind === 'time' ? 'Segundos' : 'Repeticiones'} para todas:</span>
       ${presets.map((n) => `<button class="chip-s" data-reps="${n}" type="button"
           aria-pressed="${rows.every((r) => Number(r.reps) === n)}">${n}</button>`).join('')}
     </div>` : ''}
-    <div class="set-grid${warmable ? ' rir' : ''}">
-      <span class="h">${kind === 'cardio' ? 'Tramo' : 'Serie'}</span><span class="h">${UNITS[kind][0]}</span><span class="h">${UNITS[kind][1]}</span>${warmable ? '<span class="h" title="Repeticiones en reserva">RIR</span>' : ''}<span class="h">Hecha</span><span></span>
+    <div class="set-grid${rirOn ? ' rir' : ''}">
+      <span class="h">${kind === 'cardio' ? 'Tramo' : 'Serie'}</span><span class="h">${UNITS[kind][0]}</span><span class="h">${UNITS[kind][1]}</span>${rirOn ? '<span class="h" title="Repeticiones en reserva">RIR</span>' : ''}<span class="h">Hecha</span><span></span>
       ${rows
         .map(
           (r, i) => `${warmable
@@ -590,7 +602,7 @@ function mountSetEditor(root, rows, kind = 'reps') {
           : `<span class="set-n">${i + 1}</span>`}
         <input inputmode="numeric" data-i="${i}" data-k="reps" value="${esc(r.reps)}" aria-label="${UNITS[kind][0]} ${i + 1}">
         <input inputmode="decimal" data-i="${i}" data-k="weight" value="${esc(r.weight)}" aria-label="${UNITS[kind][1]} ${i + 1}">
-        ${warmable ? `<input class="rir-in" inputmode="numeric" maxlength="2" data-i="${i}" data-k="rir" value="${esc(r.rir ?? '')}" placeholder="–"
+        ${rirOn ? `<input class="rir-in" inputmode="numeric" maxlength="2" data-i="${i}" data-k="rir" value="${esc(r.rir ?? '')}" placeholder="–"
           ${r.warmup ? 'disabled' : ''} aria-label="RIR serie ${i + 1}: repeticiones que te quedaban">` : ''}
         <button class="check${r.done ? ' on' : ''}" data-check="${i}" type="button" aria-pressed="${!!r.done}"
           aria-label="Hecha: empezar descanso">✓</button>
@@ -604,8 +616,9 @@ function mountSetEditor(root, rows, kind = 'reps') {
     <div class="set-tools">
       <button class="btn btn-small" data-add-set type="button">${kind === 'cardio' ? 'Añadir tramo' : 'Añadir serie'}</button>
       ${kind === 'reps' ? '<button class="btn btn-small" data-plates type="button">🧮 Discos</button>' : ''}
+      ${warmable ? `<button class="btn btn-small" data-rir type="button" aria-pressed="${showRir}">${showRir ? 'Ocultar RIR' : 'Mostrar RIR'}</button>` : ''}
     </div>
-    ${warmable ? '<p class="muted hint">Toca el número de una serie para marcarla como calentamiento (C): no cuenta en récords ni en el volumen. <b>RIR</b> (opcional): repeticiones que te quedaban al acabar; 0 = al fallo.</p>' : ''}`;
+    ${warmable ? '<p class="muted hint">Toca el número de una serie para marcarla como calentamiento (C): no cuenta en récords ni en el volumen.' + (rirOn ? ' <b>RIR</b> (opcional): repeticiones que te quedaban al acabar; 0 = al fallo.' : '') + '</p>' : ''}`;
   };
   draw();
 
@@ -618,6 +631,12 @@ function mountSetEditor(root, rows, kind = 'reps') {
     if (i !== undefined) rows[i][e.target.dataset.k] = e.target.value;
   });
   root.addEventListener('click', (e) => {
+    if (e.target.closest('[data-rir]')) {
+      showRir = !showRir;
+      store.set('showRir', showRir ? '1' : '0');
+      draw();
+      return;
+    }
     const preset = e.target.closest('[data-reps]');
     if (preset) {
       rows.forEach((r) => (r.reps = preset.dataset.reps));
@@ -668,12 +687,20 @@ function mountSetEditor(root, rows, kind = 'reps') {
 // ---------- Vista: Ejercicios ----------
 function viewExercises() {
   const q = state.search.trim().toLowerCase();
-  const list = state.exercises.filter(
-    (e) => (state.filter === 'Todos' || e.muscle_group === state.filter) && e.name.toLowerCase().includes(q)
-  );
+  const place = store.get('exPlace', '');
+  const list = state.exercises.filter((e) => {
+    const x = !e.custom && window.Biblioteca.how(e.name);
+    return (state.filter === 'Todos' || e.muscle_group === state.filter) && e.name.toLowerCase().includes(q) && (!place || !x || x[place]);
+  });
+  const recent = q || state.filter !== 'Todos' ? [] : state.exercises.filter((e) => e.last_used)
+    .sort((a, b) => new Date(b.last_used) - new Date(a.last_used)).slice(0, 6);
 
   $('#view').innerHTML = `
     <div class="view-head"><h2>Ejercicios</h2><span class="muted">Toca uno para apuntar tus series</span></div>
+    ${recent.length ? `<h3>Recientes</h3><div class="filters">${recent.map((e) => `<button class="chip" data-ex="${e.id}">${plate(e.muscle_group)}${esc(e.name)}</button>`).join('')}</div>` : ''}
+    <label class="search"><span class="muted">Lugar</span>
+      <select id="ex-place">${[['', 'Casa y gimnasio'], ['C', 'Casa'], ['G', 'Gimnasio']].map(([v, l]) => `<option value="${v}"${v === place ? ' selected' : ''}>${l}</option>`).join('')}</select>
+    </label>
     <div class="filters">
       <button class="chip all" data-f="Todos" aria-pressed="${state.filter === 'Todos'}">Todos</button>
       ${GROUPS.map((g) => `<button class="chip" data-f="${g}" aria-pressed="${state.filter === g}">${plate(g)}${g}</button>`).join('')}
@@ -713,6 +740,10 @@ function viewExercises() {
       viewExercises();
     })
   );
+  $('#ex-place').addEventListener('change', (e) => {
+    store.set('exPlace', e.target.value);
+    viewExercises();
+  });
   const s = $('#ex-search');
   s.addEventListener('input', () => {
     state.search = s.value;
@@ -775,6 +806,7 @@ async function openLogger(ex, routineId = null, targetSets = 0, targetReps = '')
       ${full.custom && SUBGROUPS[full.muscle_group] ? `<label class="kind-pick">Subgrupo muscular
         <select id="dlg-sub"><option value="">Sin especificar</option>${SUBGROUPS[full.muscle_group].map((o) => `<option${o === full.subgroup ? ' selected' : ''}>${o}</option>`).join('')}</select></label>` : ''}
       ${lastBlock(history, targetReps ? parseRange(targetReps) : undefined, kind)}
+      ${howBlock(ex.name)}
       ${prefsBlock(ex.id, kind)}
       <div id="dlg-editor"></div>
       <div class="rest" data-rest></div>
@@ -1111,6 +1143,7 @@ async function viewSession() {
         <span class="target">Objetivo ${ex.target_sets} × ${esc(ex.target_reps)}</span></div>
       <div class="session-body">
         ${lastBlock(s.hist[i], parseRange(ex.target_reps), kind)}
+        ${howBlock(ex.name)}
         ${prefsBlock(ex.exercise_id, kind)}
         ${saved ? `<div class="last"><b>Guardado.</b> ${esc(fmtSets(saved, kind))}</div>` : '<div id="s-editor"></div>'}
         <div class="rest" data-rest></div>
