@@ -89,27 +89,27 @@ CREATE TABLE IF NOT EXISTS muscle_targets (
 `;
 
 const EXERCISES = {
-  Pecho: [
+  Pecho: ['Press de banca con agarre inverso', 
     'Press de banca', 'Press de banca inclinado', 'Press de banca declinado',
     'Press con mancuernas', 'Press inclinado con mancuernas', 'Aperturas con mancuernas',
     'Cruce de poleas', 'Fondos en paralelas', 'Peck deck',
   ],
-  Espalda: [
+  Espalda: ['Remo Pendlay', 'Remo en barra T', 'Encogimientos con barra', 
     'Dominadas', 'Jalón al pecho', 'Remo con barra', 'Remo con mancuerna',
     'Remo en polea baja', 'Peso muerto', 'Remo en máquina', 'Pull-over en polea',
   ],
-  Hombro: [
+  Hombro: ['Pájaros en banco inclinado', 'Press Arnold', 
     'Press militar', 'Press de hombros con mancuernas', 'Elevaciones laterales',
     'Elevaciones frontales', 'Pájaros', 'Face pull', 'Remo al mentón',
   ],
-  'Bíceps': ['Curl con barra', 'Curl con mancuernas', 'Curl martillo', 'Curl predicador', 'Curl en polea'],
-  'Tríceps': ['Press francés', 'Extensión de tríceps en polea', 'Fondos en banco', 'Patada de tríceps', 'Press cerrado'],
-  Piernas: [
+  'Bíceps': ['Curl araña', 'Curl inclinado con mancuernas', 'Curl con barra', 'Curl con mancuernas', 'Curl martillo', 'Curl predicador', 'Curl en polea'],
+  'Tríceps': ['Extensión de tríceps tumbado con mancuernas', 'Rompecráneos con barra Z', 'Press francés', 'Extensión de tríceps en polea', 'Fondos en banco', 'Patada de tríceps', 'Press cerrado'],
+  Piernas: ['Sentadilla sissy', 'Buenos días con barra', 'Peso muerto sumo', 'Sentadilla frontal', 
     'Sentadilla', 'Prensa de piernas', 'Peso muerto rumano', 'Zancadas',
     'Extensión de cuádriceps', 'Curl femoral', 'Elevación de talones', 'Hip thrust',
     'Sentadilla búlgara', 'Sentadilla goblet',
   ],
-  Core: ['Plancha', 'Crunch abdominal', 'Elevación de piernas', 'Rueda abdominal', 'Russian twist'],
+  Core: ['Caminata del oso', 'Plancha', 'Crunch abdominal', 'Elevación de piernas', 'Rueda abdominal', 'Russian twist'],
   Cardio: ['Cinta de correr', 'Bicicleta estática', 'Elíptica', 'Remo ergómetro'],
 };
 
@@ -121,6 +121,15 @@ const SUBGROUPS = {
 };
 // Músculo principal de cada ejercicio global (cada ejercicio suma a un solo subgrupo)
 const SUBGROUP_OF = {
+  'Pájaros en banco inclinado': 'Deltoides posterior',
+  'Sentadilla sissy': 'Cuádriceps',
+  'Buenos días con barra': 'Femoral',
+  'Peso muerto sumo': 'Glúteo',
+  'Sentadilla frontal': 'Cuádriceps',
+  'Remo Pendlay': 'Espalda alta',
+  'Remo en barra T': 'Espalda alta',
+  'Encogimientos con barra': 'Espalda alta',
+  'Press Arnold': 'Deltoides anterior',
   Dominadas: 'Dorsal', 'Jalón al pecho': 'Dorsal', 'Remo con mancuerna': 'Dorsal', 'Pull-over en polea': 'Dorsal',
   'Remo con barra': 'Espalda alta', 'Remo en polea baja': 'Espalda alta', 'Peso muerto': 'Espalda alta', 'Remo en máquina': 'Espalda alta',
   'Press militar': 'Deltoides anterior', 'Press de hombros con mancuernas': 'Deltoides anterior', 'Elevaciones frontales': 'Deltoides anterior',
@@ -289,6 +298,28 @@ async function initDb() {
     await pool.query("ALTER TABLE exercises ADD COLUMN kind TEXT NOT NULL DEFAULT 'reps'");
     // Los ejercicios que ya tuvieras de dominadas asistidas pasan a ese tipo
     await pool.query("UPDATE exercises SET kind = 'assisted' WHERE lower(name) LIKE 'dominadas asistidas%'");
+  }
+
+  // Toda la biblioteca también se puede registrar
+  const src = require('fs').readFileSync(require('path').join(__dirname, 'public', 'biblioteca.js'), 'utf8');
+  const library = JSON.parse(src.match(/const D = (\[.*\]);/)[1]);
+  const GRUPO = { Pe: 'Pecho', Es: 'Espalda', Ho: 'Hombro', Bi: 'Bíceps', Tr: 'Tríceps', Pi: 'Piernas', Gl: 'Piernas', Co: 'Core', Ca: 'Cardio' };
+  const seen = new Set(Object.values(EXERCISES).flat().map((n) => n.toLowerCase()));
+  for (const e of library) {
+    if (seen.has(e.n.toLowerCase())) continue;
+    seen.add(e.n.toLowerCase());
+    const group = GRUPO[e.g] || (/curl/i.test(e.n) ? 'Bíceps' : 'Tríceps');
+    const n = e.n.toLowerCase();
+    let sg = null;
+    if (group === 'Espalda') sg = /jalón|dominada|pull-over/.test(n) ? 'Dorsal' : 'Espalda alta';
+    if (group === 'Hombro') sg = /lateral/.test(n) ? 'Deltoides lateral' : /pájaro|face pull|y-t-w/.test(n) ? 'Deltoides posterior' : 'Deltoides anterior';
+    if (group === 'Piernas') sg = e.g === 'Gl' || /glúteo|hip thrust|abduc|clamshell/.test(n) ? 'Glúteo' : /femoral|nordic|muerto|buenos días/.test(n) ? 'Femoral' : /gemelo|talones/.test(n) ? 'Gemelo' : 'Cuádriceps';
+    const time = /isométric|hollow|pino en pared|^plancha( lateral| alta| sobre banco|$)/.test(n);
+    await pool.query(
+      `INSERT INTO exercises (name, muscle_group, user_id, kind, subgroup) VALUES ($1, $2, NULL, $3, $4)
+       ON CONFLICT (name) WHERE user_id IS NULL DO NOTHING`,
+      [e.n, group, group === 'Cardio' ? 'cardio' : time ? 'time' : 'reps', SUBGROUP_OF[e.n] || sg]
+    );
   }
 
   // Ejercicios globales (se insertan solo los que falten)

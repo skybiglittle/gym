@@ -116,7 +116,8 @@ const LIMITS = { reps: 1000, assisted: 1000, time: 7200, cardio: 1440 };
 
 app.get('/api/exercises', auth, wrap(async (req, res) => {
   const { rows } = await pool.query(
-    `SELECT id, name, muscle_group, subgroup, kind, (user_id IS NOT NULL) AS custom
+    `SELECT id, name, muscle_group, subgroup, kind, (user_id IS NOT NULL) AS custom,
+            (SELECT MAX(performed_at) FROM workout_logs l WHERE l.exercise_id = exercises.id AND l.user_id = $1) AS last_used
      FROM exercises WHERE user_id IS NULL OR user_id = $1
      ORDER BY muscle_group, name`,
     [req.user.id]
