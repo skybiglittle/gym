@@ -802,6 +802,9 @@ app.delete('/api/routines/:id', auth, wrap(async (req, res) => {
   res.json({ ok: true });
 }));
 
+// Hipoteca (módulo independiente)
+require('./hipoteca')(app, { pool, auth, wrap });
+
 // Comprobación de salud para Render
 app.get('/health', (req, res) => res.send('ok'));
 
